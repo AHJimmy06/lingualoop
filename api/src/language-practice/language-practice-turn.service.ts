@@ -86,7 +86,7 @@ export interface PracticeTurnDependencies {
 export type PracticeTurnResult = { turn: PracticeTurn; audioWav: Buffer | null };
 
 export class PracticeTurnUnavailableError extends Error {
-  constructor() {
+  constructor(readonly repeatResponse = false) {
     super('Language practice turn is temporarily unavailable.');
     this.name = 'PracticeTurnUnavailableError';
   }
@@ -189,15 +189,16 @@ export class LanguagePracticeTurnService {
     } catch (error) {
       if (error instanceof LanguagePracticeTurnAdmissionError) throw error;
       // Once completion committed, a failed authoritative reread must not attempt to fail/charge the turn again.
+      let failureConfirmed = false;
       if (admitted?.leaseToken && !completionCommitted) {
         try {
-          await this.dependencies.turnStore.failTurn(ownerId, sessionId, admitted.id, admitted.leaseToken);
+          failureConfirmed = (await this.dependencies.turnStore.failTurn(ownerId, sessionId, admitted.id, admitted.leaseToken)) === true;
         } catch {
           // Preserve a generic error and never reveal provider or persistence details.
         }
       }
       this.reportDiagnostic(stage, error);
-      throw new PracticeTurnUnavailableError();
+      throw new PracticeTurnUnavailableError(stage === 'tts' && failureConfirmed);
     }
   }
 

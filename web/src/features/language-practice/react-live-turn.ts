@@ -1,3 +1,4 @@
+import { LanguagePracticeClientError } from './language-practice-client';
 import type { PendingTurn } from './live-turn-state';
 
 type TurnStatus = 'PROCESSING' | 'COMPLETED' | 'FAILED';
@@ -6,6 +7,7 @@ type TurnResult =
   | { kind: 'processing'; response: TurnResponse }
   | { kind: 'completed'; response: TurnResponse }
   | { kind: 'failed'; response: TurnResponse }
+  | { kind: 'repeat' }
   | { kind: 'uncertain'; cause: unknown }
   | { kind: 'idle' };
 
@@ -41,6 +43,11 @@ export class LiveTurnController {
         ? { kind: 'completed', response }
         : { kind: 'failed', response };
     } catch (cause) {
+      if (this.pending !== turn) return { kind: 'idle' };
+      if (cause instanceof LanguagePracticeClientError && cause.kind === 'repeat-response') {
+        this.pending = null;
+        return { kind: 'repeat' };
+      }
       return { kind: 'uncertain', cause };
     } finally {
       this.submitting = false;

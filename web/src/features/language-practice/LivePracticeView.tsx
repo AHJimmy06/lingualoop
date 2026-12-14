@@ -224,6 +224,11 @@ export function LivePracticeView() {
         setPlaybackError('');
       }
       if (response.session.status === 'EXPIRED' || response.session.status === 'COMPLETED') navigateToCompletion(requestedSessionId);
+    } else if (result.kind === 'repeat') {
+      audioController.current.clear();
+      setAudioUrl(null);
+      setPlaybackError('');
+      setTurnStatus('Sorry, please repeat your response.');
     } else if (result.kind === 'uncertain') {
       setTurnStatus('');
       if (result.cause instanceof LanguagePracticeClientError && result.cause.kind === 'unauthenticated') {

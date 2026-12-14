@@ -132,6 +132,7 @@ export type LanguagePracticeClientErrorKind =
   | 'not-found'
   | 'conflict'
   | 'unavailable'
+  | 'repeat-response'
   | 'invalid-response'
   | 'invalid-input'
 
@@ -429,7 +430,17 @@ export class LanguagePracticeClient {
     const extension = audio.type.includes('ogg') ? 'ogg' : audio.type.includes('wav') ? 'wav' : audio.type.includes('mp4') ? 'mp4' : 'webm'
     form.append('audio', audio, `turn.${extension}`)
     form.append('clientTurnId', clientTurnId)
-    const response = await this.post(`/api/language-practice/sessions/${sessionId}/turns`, form)
+    const response = await this.session.postLanguagePractice(`/api/language-practice/sessions/${sessionId}/turns`, form)
+    if (!response) throw new LanguagePracticeClientError('unavailable')
+    if (!response.ok) {
+      if (response.status === 503) {
+        const body: unknown = await response.json().catch(() => null)
+        if (body && typeof body === 'object' && 'code' in body && body.code === 'repeat_response') {
+          throw new LanguagePracticeClientError('repeat-response', 503)
+        }
+      }
+      throw responseError(response.status)
+    }
     const result = parseTurn(await this.readJson(response))
     if (result.clientTurnId !== clientTurnId) throw new LanguagePracticeClientError('invalid-response')
     return result

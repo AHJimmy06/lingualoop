@@ -329,3 +329,27 @@ test('invalid UUID, MIME, and size fail before reserve and preserve caller audio
     assert.deepEqual(supplied.buffer, original);
   }
 });
+
+
+test('requests a new recording only when a pre-commit synthesis failure is acknowledged', async () => {
+  for (const [stage, result, expected] of [
+    ['tts', true, true], ['tts', false, false], ['tts', 'throw', false], ['commit', true, false],
+  ]) {
+    const { service, ports, calls } = fixture();
+    if (stage === 'tts') ports.synthesis.synthesizeLocal = async () => { throw Error('private synthesis detail'); };
+    else ports.turnStore.completeTurn = async () => { throw Error('private commit detail'); };
+    ports.turnStore.failTurn = async (...args) => {
+      calls.fail.push(args);
+      if (result === 'throw') throw Error('private store detail');
+      return result;
+    };
+    await assert.rejects(service.processTurn(OWNER, SESSION, CLIENT, audio()), error => {
+      assert.ok(error instanceof PracticeTurnUnavailableError);
+      assert.equal(error.repeatResponse === true, expected, `${stage}/${result}`);
+      assert.doesNotMatch(error.message, /private/);
+      return true;
+    });
+    assert.deepEqual(calls.fail, [[OWNER, SESSION, TURN, LEASE]]);
+    assert.equal(calls.coach.length, 1);
+  }
+});

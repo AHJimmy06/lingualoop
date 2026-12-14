@@ -490,3 +490,17 @@ test('finish accepts an explicit discarded outcome without creating a report', a
   assert.deepEqual(await new LanguagePracticeClient(auth).finishSession(sessionId), {id: sessionId, status: 'DISCARDED'});
   assert.equal(calls.filter(call => call.url.includes('/report')).length, 0);
 });
+
+test('only a marked turn 503 requests a new recording and never reposts it', async () => {
+  const recording = new Blob(['synthetic'], { type: 'audio/webm' });
+  for (const [status, body, kind] of [
+    [503, { code: 'repeat_response' }, 'repeat-response'],
+    [503, { message: 'Unavailable' }, 'unavailable'],
+    [409, { code: 'repeat_response' }, 'conflict'],
+  ]) {
+    let posts = 0;
+    const { auth } = authenticatedFetch(() => { posts++; return json(body, status); });
+    await assert.rejects(new LanguagePracticeClient(auth).submitTurn(sessionId, recording, clientTurnId), { kind, status });
+    assert.equal(posts, 1);
+  }
+});

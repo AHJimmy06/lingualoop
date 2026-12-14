@@ -411,3 +411,19 @@ test('empty session offers exit and routes discarded responses to catalogue with
   assert.match(view, /result.status === 'DISCARDED'[\s\S]*?navigate\('\/language-practice', \{ replace: true \}\);\s*return;/);
   assert.match(view, /Exit practice — discard without a report/);
 });
+
+test('confirmed synthesis failure discards the old recording and allows a new ID', async () => {
+  const { LanguagePracticeClientError } = require('../src/features/language-practice/language-practice-client.ts');
+  let id = 0;
+  const controller = new LiveTurnController(() => `turn-${++id}`);
+  const original = controller.record(new Blob(['original'], { type: 'audio/webm' }), true);
+  let submits = 0;
+  assert.deepEqual(await controller.check('session-a', async () => {
+    submits++;
+    throw new LanguagePracticeClientError('repeat-response', 503);
+  }), { kind: 'repeat' });
+  assert.equal(controller.pending, null);
+  assert.equal(submits, 1);
+  assert.equal(controller.canRecord(false), false);
+  assert.notEqual(controller.record(new Blob(['new'], { type: 'audio/webm' }), true).clientTurnId, original.clientTurnId);
+});

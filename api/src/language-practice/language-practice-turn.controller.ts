@@ -100,7 +100,9 @@ export class LanguagePracticeTurnController {
         throw new HttpException('Language practice turn is unavailable.', 409);
       }
       if (error instanceof HttpException) throw error;
-      if (error instanceof PracticeTurnUnavailableError) throw new HttpException('Language practice turn is unavailable.', 503);
+      if (error instanceof PracticeTurnUnavailableError && error.repeatResponse) {
+        throw new HttpException({ statusCode: 503, message: 'Language practice turn is unavailable.', code: 'repeat_response' }, 503);
+      }
       throw new HttpException('Language practice turn is unavailable.', 503);
     } finally {
       if (Buffer.isBuffer(file?.buffer)) file.buffer.fill(0);

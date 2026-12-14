@@ -187,3 +187,16 @@ test('replayed turns return null audio without paid inference fields', async (t)
   assert.equal(payload.audioBase64, null);
   assert.equal(payload.audioMimeType, null);
 });
+
+test('returns a repeat signal only for confirmed failure and still wipes the recording', async (t) => {
+  const { PracticeTurnUnavailableError } = require('../../dist/language-practice/language-practice-turn.service.js');
+  for (const repeat of [true, false]) {
+    const { base, calls } = await createServer(t, { processTurn() { throw new PracticeTurnUnavailableError(repeat); } });
+    const response = await fetch(`${base}/language-practice/sessions/${sessionId}/turns`, { method: 'POST', headers: authHeaders, body: multipart() });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { statusCode: 503, message: 'Language practice turn is unavailable.', ...(repeat ? { code: 'repeat_response' } : {}) });
+    assert.equal(calls.turns.length, 1);
+    assert.deepEqual(calls.turns[0].audio.buffer, Buffer.alloc(calls.turns[0].audio.buffer.length));
+    assert.deepEqual(calls.session, []);
+  }
+});
