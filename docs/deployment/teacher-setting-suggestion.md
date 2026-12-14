@@ -1,0 +1,9 @@
+# Teacher cover image setting suggestions
+
+In step 2 of the teacher practice wizard, selecting a cover does not send it to OpenAI. Only choosing **Suggest setting from image** sends it to the suggestion endpoint. The API verifies the teacher’s session and the configured web Origin before parsing the upload. It accepts one `image` in `multipart/form-data` (JPEG, PNG, or WebP up to 2 MiB), with no other fields. After validation it sends OpenAI a metadata-stripped JPEG and fixed prompt instructions, not the original filename, teacher profile, or any other draft data. The request uses the fixed `gpt-6-luna` model and `store: false`. LinguaLoop neither saves nor logs the image through this endpoint; OpenAI still receives and processes the normalized image. Saving the practice itself uses the existing cover storage flow and does not send the image to OpenAI.
+
+To permit suggestions, the deployment must already have `LINGUALOOP_OPENAI_COACH_ENABLED=true` and a usable OpenAI credential through the existing validation path: `OPENAI_API_KEY`, or, when it is unset, `LINGUALOOP_OPENAI_API_KEY_FILE` pointing to a validated absolute private key file. No new environment variable is needed. The suggestion model does not depend on `LANGUAGE_PRACTICE_OPENAI_MODEL` or local speech services, and the coach and report model settings are unchanged. Use an OpenAI account with access to `gpt-6-luna`.
+
+The suggestion is optional: teachers can use, edit, or ignore it, or type the setting manually without sending any image to OpenAI. If credentials or the model are unavailable, the image is rejected, or the request times out, teachers can still enter or edit the setting and save the practice normally.
+
+API: `POST /language-practice/practices/suggest-setting` returns HTTP 200 with `{ "setting": "You’re at the counter of a café, ready to order." }` on success. It does not create or modify a practice.

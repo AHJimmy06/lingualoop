@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Get, HttpException, Inject, Param, Post, Req, Res, UseGuards, Header, UseInterceptors, UploadedFile, Injectable, Optional, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, Param, Post, Req, Res, UseGuards, Header, UseInterceptors, UploadedFile, Injectable, Optional, type CallHandler, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 const { memoryStorage } = require('multer') as { memoryStorage: () => unknown };
 import { GOOGLE_BROWSER_POLICY, createGoogleBrowserPolicy } from '../auth/google-browser-policy';
 import { MAX_PRACTICE_IMAGE_BYTES, normalizePracticeImage, PracticeImageBusyError } from './practice-image';
+import { PRACTICE_SETTING_SUGGESTER, SETTING_SUGGESTION_UNAVAILABLE, type PracticeSettingSuggester } from './practice-setting-suggestion';
 import { ConfiguredVerifiedRequestGuard } from '../auth/google-auth.providers';
 import { RoleGuard, Roles } from '../auth/role.guard';
 import type { AuthenticatedIdentity } from '../auth/verified-request.guard';
@@ -25,12 +26,28 @@ class PracticeCreateOriginGuard implements CanActivate {
     return true;
   }
 }
+// Keep create's multipart contract unchanged; suggestion accepts exactly one image and no fields.
+@Injectable()
+class PracticeSettingImageInterceptor extends FileInterceptor('image', {
+  storage: memoryStorage(),
+  limits: { fileSize: MAX_PRACTICE_IMAGE_BYTES, files: 1, fields: 0, parts: 2, fieldNameSize: 32, headerPairs: 32 },
+}) {
+  async intercept(context: ExecutionContext, next: CallHandler) {
+    try { return await super.intercept(context, next); }
+    catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 413) throw new HttpException('Practice image too large.', 413);
+      throw new BadRequestException('Invalid practice image.');
+    }
+  }
+}
+
 @Controller('language-practice/practices')
 @UseGuards(ConfiguredVerifiedRequestGuard, RoleGuard)
 @Roles('teacher', 'student')
 export class PracticeCatalogueController {
   constructor(@Inject(PRACTICE_CATALOGUE_STORE) private readonly store: PracticeCatalogueStore,
-    @Inject(LANGUAGE_PRACTICE_REPORT_STORE) private readonly reports: LanguagePracticeReportStore) {}
+    @Inject(LANGUAGE_PRACTICE_REPORT_STORE) private readonly reports: LanguagePracticeReportStore,
+    @Optional() @Inject(PRACTICE_SETTING_SUGGESTER) private readonly settingSuggester?: PracticeSettingSuggester) {}
   private identity(request: Request) {
     const identity = request.verifiedIdentity;
     if (!identity || (identity.role !== 'teacher' && identity.role !== 'student')) throw new HttpException('Forbidden.', 403);
@@ -71,6 +88,34 @@ export class PracticeCatalogueController {
       delete request.file;
     }
   }
+  @Post('suggest-setting')
+  @Roles('teacher')
+  @UseGuards(PracticeCreateOriginGuard)
+  @UseInterceptors(PracticeSettingImageInterceptor)
+  @Header('Cache-Control', 'private, no-store, max-age=0')
+  @HttpCode(200)
+  async suggestSetting(@Req() request: Request, @UploadedFile() file?: Upload) {
+    let image;
+    try {
+      if (!file || !/^multipart\/form-data(?:;|$)/i.test(request.headers?.['content-type'] ?? '')) throw new TypeError();
+      image = await normalizePracticeImage(file.buffer, file.mimetype);
+    } catch (error) {
+      if (error instanceof PracticeImageBusyError) throw new HttpException('Practice image processing busy.', 429);
+      throw new BadRequestException('Invalid practice image.');
+    } finally {
+      file?.buffer.fill(0);
+      delete request.file;
+    }
+    try {
+      if (!this.settingSuggester) throw new Error();
+      return { setting: await this.settingSuggester.suggest(image) };
+    } catch {
+      throw new HttpException(SETTING_SUGGESTION_UNAVAILABLE, 503);
+    } finally {
+      image.bytes.fill(0);
+    }
+  }
+
   @Get()
   async list(@Req() request: Request) {
     const identity = this.identity(request);

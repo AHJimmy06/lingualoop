@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HealthController } from './health.controller';
 import { PracticeCatalogueController } from './language-practice/practice-catalogue.controller';
+import { createPracticeSettingSuggester, PRACTICE_SETTING_SUGGESTER } from './language-practice/practice-setting-suggestion';
 import { AdminAccountsController, CurrentAccountController } from './auth/accounts.controller';
 import { PasswordAuthController } from './auth/password-auth.controller';
 import { GoogleAuthController } from './auth/google-auth.controller';
@@ -43,6 +44,7 @@ const turnsEnabled = hasTurnProvider(LANGUAGE_PRACTICE_TURN_COACH) && hasTurnPro
   providers: [
     { provide: LINGUALOOP_QUERY_EXECUTOR, useFactory: () => new LinguaLoopPostgresProvider(createLinguaLoopQueryExecutor()) },
     ...AUTH_STORE_PROVIDERS, ...LANGUAGE_PRACTICE_SESSION_PROVIDERS, ...PASSWORD_AUTH_PROVIDERS, ...externalAuthProviders,
+    { provide: PRACTICE_SETTING_SUGGESTER, useFactory: () => createPracticeSettingSuggester() },
     ...(practiceRuntimeConfiguration ? [
       ...createPracticeRuntimeProviders(practiceRuntimeConfiguration),
       { provide: PRACTICE_AUDIO_PREPARER, useValue: practiceAudioPreparer }, PracticeAudioService,
