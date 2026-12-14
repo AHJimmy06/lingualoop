@@ -25,6 +25,7 @@ type PiperHostConfig = {
   sidecarSha256: string
   startupTimeoutMs: number
   requestTimeoutMs?: number
+  reportFailure?: (reason: string) => void
 }
 type SpawnChild = (executable: string, args: string[], options: SpawnOptions) => ChildProcess
 export type PiperProcessTreeSignal = (child: ChildProcess, signal: NodeJS.Signals) => void
@@ -79,6 +80,9 @@ export class PiperHost {
       throw new Error('Invalid Piper host configuration')
     }
   }
+
+  get stopped(): boolean { return this.closed || this.shutdownPromise !== undefined }
+  get canReplace(): boolean { return !this.child || this.closed }
 
   synthesize(text: string): Promise<Buffer> {
     if (this.request || this.shutdownPromise || this.closed) return Promise.reject(new Error('Piper request unavailable'))
@@ -166,6 +170,7 @@ export class PiperHost {
       this.ready = false
       if (this.startup) this.fail('Piper closed during startup')
       else if (this.request) this.failRequest(this.request, 'Piper closed during synthesis')
+      else if (!this.shutdownPromise) this.reportFailure('Piper closed while idle')
     })
   }
 
@@ -174,6 +179,7 @@ export class PiperHost {
     if (this.startup) this.fail('Piper failed during startup')
     else if (this.ready || this.request) {
       if (this.request) this.failRequest(this.request, 'Piper process failed')
+      else this.reportFailure('Piper process failed while idle')
       this.ready = false
       void this.shutdown()
     }
@@ -208,7 +214,7 @@ export class PiperHost {
     const request = this.request
     if (!request || request.reading || !request.outputPath) {
       if (request) this.failRequest(request, 'Piper returned unexpected output')
-      else { this.ready = false; void this.shutdown() }
+      else { this.reportFailure('Piper returned unsolicited output'); this.ready = false; void this.shutdown() }
       return
     }
     if (request.stdout.length + chunk.length > MAX_PIPER_RESPONSE_BYTES + 1) {
@@ -241,7 +247,7 @@ export class PiperHost {
       await this.cleanupRequest(request)
       this.assertCurrentRequest(request)
     } catch {
-      if (this.request === request) this.failRequest(request, 'Piper synthesis failed')
+      if (this.request === request) this.failRequest(request, audio ? 'Piper cleanup failed' : 'Piper WAV invalid or unreadable')
     }
     if (audio && this.request === request) {
       clearTimeout(request.timer)
@@ -265,6 +271,7 @@ export class PiperHost {
     this.request = undefined
     this.cancelledRequest = request
     request.failureMessage = message
+    this.reportFailure(message)
     clearTimeout(request.timer)
     this.ready = false
     void this.shutdown().catch(async () => {
@@ -289,7 +296,12 @@ export class PiperHost {
     startup.resolve()
   }
 
+  private reportFailure(reason: string): void {
+    try { this.config.reportFailure?.(reason) } catch { /* diagnostics do not affect synthesis */ }
+  }
+
   private fail(message: string): void {
+    this.reportFailure(message)
     const startup = this.startup
     if (!startup) return
     this.startup = undefined

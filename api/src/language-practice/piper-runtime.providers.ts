@@ -43,27 +43,80 @@ export function loadPiperRuntimeConfiguration(
   }
 }
 
-/** Nest owns hosts, but each process and its model are started only on first synthesis. */
+type Voice = 'en' | 'es';
+type ManagedHost = Pick<PiperHost, 'start' | 'shutdown' | 'synthesize' | 'stopped' | 'canReplace'>;
+type CreateHost = (configuration: ConstructorParameters<typeof PiperHost>[0]) => ManagedHost;
+
+/** Retain one warm process per voice; a stopped process is never reused. */
 @Injectable()
 export class PiperRuntimeHost implements OnApplicationShutdown {
-  private readonly hosts: Partial<Record<'en' | 'es', PiperHost>> = {};
+  private readonly hosts: Partial<Record<Voice, ManagedHost>> = {};
+  private readonly recoveries: Partial<Record<Voice, Promise<ManagedHost>>> = {};
+  private shutdown?: Promise<void>;
 
-  constructor(private readonly configuration: PiperRuntimeConfiguration) {}
+  constructor(
+    private readonly configuration: PiperRuntimeConfiguration,
+    private readonly createHost: CreateHost = (configuration) => new PiperHost(configuration),
+  ) {}
 
   async start(): Promise<void> {
-    await Promise.all((['en', 'es'] as const).map((voice) => this.getHost(voice).start()));
+    await Promise.all((['en', 'es'] as const).map(async (voice) => (await this.currentHost(voice)).start()));
   }
 
-  getHost(voice: 'en' | 'es'): PiperHost {
-    return this.hosts[voice] ??= new PiperHost({
+  getHost(voice: Voice): PiperHostLike {
+    return { synthesize: (text) => this.synthesize(voice, text) };
+  }
+
+  private create(voice: Voice): ManagedHost {
+    return this.createHost({
       voice,
       ...this.configuration[voice],
       startupTimeoutMs: 30_000,
+      reportFailure: (reason) => console.warn('piper failure', { voice, reason }),
     });
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    await Promise.all(Object.values(this.hosts).map((host) => (host as PiperHost).shutdown()));
+  private async currentHost(voice: Voice): Promise<ManagedHost> {
+    if (this.shutdown) throw new Error('Piper runtime is stopped');
+    if (this.recoveries[voice]) return this.recoveries[voice];
+    const host = this.hosts[voice] ??= this.create(voice);
+    return host.stopped ? this.recover(voice, host) : host;
+  }
+
+  private async synthesize(voice: Voice, text: string): Promise<Buffer> {
+    const host = await this.currentHost(voice);
+    if (this.shutdown) throw new Error('Piper runtime is stopped');
+    try {
+      return await host.synthesize(text);
+    } catch (error) {
+      if (host.stopped && !this.shutdown && this.hosts[voice] === host) {
+        void this.recover(voice, host).catch(() => { /* the next request can recover again */ });
+      }
+      throw error;
+    }
+  }
+
+  private recover(voice: Voice, stopped: ManagedHost): Promise<ManagedHost> {
+    const pending = this.recoveries[voice];
+    if (pending) return pending;
+    const replacement = Promise.resolve().then(async () => {
+      await stopped.shutdown();
+      if (this.shutdown) throw new Error('Piper runtime is stopped');
+      if (!stopped.canReplace) throw new Error('Piper process did not terminate');
+      const fresh = this.hosts[voice] = this.create(voice);
+      await fresh.start();
+      return fresh;
+    }).finally(() => { delete this.recoveries[voice]; });
+    this.recoveries[voice] = replacement;
+    return replacement;
+  }
+
+  onApplicationShutdown(): Promise<void> {
+    this.shutdown ??= Promise.resolve().then(async () => {
+      const stops = Object.values(this.hosts).map((host) => host.shutdown());
+      await Promise.allSettled([...stops, ...Object.values(this.recoveries)]);
+    });
+    return this.shutdown;
   }
 }
 
