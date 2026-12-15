@@ -252,7 +252,7 @@ test('response audio attempts autoplay, exposes fallback replay, and revokes URL
 
 test('recorder is remounted per session and stale recorded callbacks cannot submit', () => {
   const view = fs.readFileSync(viewPath, 'utf8');
-  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} />}'));
+  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} />}'));
   assert.equal((view.match(/<PracticeRecorder\b/g) || []).length, 1);
   const callback = view.match(/const onRecorded = \(blob: Blob\) => \{([\s\S]*?)\n  \};/);
   assert.ok(callback, 'onRecorded callback should exist');

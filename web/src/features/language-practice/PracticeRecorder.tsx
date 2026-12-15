@@ -8,9 +8,11 @@ import {
 } from './practice-recorder-guards';
 import { RecordingBuffer } from './react-recorder-state';
 import { SpeakingEventState } from './react-live-audio';
+import { monitorRecordingSilence, type RecordingSilenceMonitor } from './recording-silence';
 
 type PracticeRecorderProps = {
   disabled?: boolean;
+  autoStopOnSilence?: boolean;
   actions?: ReactNode;
   onRecorded: (blob: Blob) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -19,7 +21,7 @@ type PracticeRecorderProps = {
 
 const failureMessage = 'Recording could not be completed. Please try again.';
 
-export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, onRecordingChange, actions }: PracticeRecorderProps) {
+export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, onRecordingChange, actions, autoStopOnSilence = false }: PracticeRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
@@ -44,6 +46,7 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
   const speakingDetachRef = useRef<(() => void) | null>(null);
   onRecordingChangeRef.current = onRecordingChange;
 
+  const silenceMonitorRef = useRef<RecordingSilenceMonitor | null>(null);
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) clearInterval(timerRef.current);
     timerRef.current = null;
@@ -51,9 +54,16 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
 
   const releaseTracks = useCallback(() => {
     const stream = streamRef.current;
-    streamRef.current = null;
-    stream?.getTracks().forEach((track) => track.stop());
+  const releaseSilenceMonitor = useCallback(() => {
+    const monitor = silenceMonitorRef.current;
+    silenceMonitorRef.current = null;
+    monitor?.stop();
   }, []);
+
+    streamRef.current = null;
+    releaseSilenceMonitor();
+    stream?.getTracks().forEach((track) => track.stop());
+  }, [releaseSilenceMonitor]);
 
   const cancel = useCallback(() => {
     operationRef.current += 1;
@@ -81,6 +91,7 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
     clearTimer();
     requestedDurationRef.current = performance.now() - startedAtRef.current;
     setFinalizing(true);
+    releaseSilenceMonitor();
     try {
       recorder.stop();
     } catch {
@@ -89,7 +100,7 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
       return;
     }
     // Keep the stream alive until final dataavailable and stop have completed.
-  }, [cancel, clearTimer]);
+  }, [cancel, clearTimer, releaseSilenceMonitor]);
 
   const start = useCallback(async () => {
     if (disabledRef.current || startingRef.current || recorderRef.current || disposedRef.current) return;
@@ -148,6 +159,11 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
       startedAtRef.current = performance.now();
       setRecording(true);
       timerRef.current = setInterval(() => {
+      if (autoStopOnSilence) {
+        silenceMonitorRef.current = monitorRecordingSilence(acquiredStream, () => {
+          if (!disposedRef.current && !disabledRef.current && operation === operationRef.current && recorderRef.current === recorder) stop();
+        });
+      }
         const elapsed = Math.min(performance.now() - startedAtRef.current, MAX_RECORDING_MS);
         setElapsedMs(elapsed);
         if (elapsed >= MAX_RECORDING_MS - 500) stop();
@@ -165,7 +181,7 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
         if (!recorderRef.current) onBusyChangeRef.current?.(false);
       }
     }
-  }, [cancel, disabled, onBusyChange, onRecorded, recording, starting, stop, clearTimer, releaseTracks]);
+  }, [autoStopOnSilence, cancel, disabled, onBusyChange, onRecorded, recording, starting, stop, clearTimer, releaseTracks]);
 
   useEffect(() => {
     if (!disabled) return;
@@ -223,7 +239,9 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
       {(starting || recording) && <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
         {recording ? `Recording… ${formatRecordingTime(elapsedMs)}` : 'Starting…'}
       </p>}
-      {recording && <p className="max-w-md text-xs leading-5 text-muted-foreground">Take your time. Pauses will not end the recording. Use Stop recording to send your response. Technical maximum: 10 minutes.</p>}
+      {recording && <p className="max-w-md text-xs leading-5 text-muted-foreground">{autoStopOnSilence
+        ? 'After you speak, a sustained pause can send your response automatically. You can also use Stop recording at any time.'
+        : 'Take your time. Pauses will not end the recording. Use Stop recording to send your response. Technical maximum: 10 minutes.'}</p>}
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     </div>
   );

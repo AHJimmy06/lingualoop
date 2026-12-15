@@ -9,7 +9,9 @@ for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (module, filename) 
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText, filename);
 
-test('manual stop sends one long recording; silence never submits and a later turn requires explicit start', async t => {
+for (const autoStopOnSilence of [false, true]) test(autoStopOnSilence
+  ? 'conversation silence stops and submits once; manual stop and cancellation still work'
+  : 'manual stop sends one long recording; silence never submits and a later turn requires explicit start', async t => {
   const savedLoad = Module._load;
   const savedGlobals = Object.fromEntries(['navigator', 'window', 'MediaRecorder', 'performance', 'setInterval', 'clearInterval'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let index = 0, time = 0, microphones = 0;
@@ -53,7 +55,7 @@ test('manual stop sends one long recording; silence never submits and a later tu
   delete require.cache[filename];
   const { PracticeRecorder } = require(filename);
   Module._load = savedLoad;
-  const props = { onRecorded: blob => recordings.push(blob) };
+  const props = { ...(autoStopOnSilence ? { autoStopOnSilence } : { showRecordingProgress: true }), onRecorded: blob => recordings.push(blob) };
   const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(nodes)];
   const render = () => { index = 0; const tree = PracticeRecorder(props); effects.splice(0).forEach(effect => effect()); return tree; };
   const button = () => nodes(render()).find(node => node.type === 'Button');
@@ -77,7 +79,14 @@ test('manual stop sends one long recording; silence never submits and a later tu
 
   button().props.onClick(); await flush(); render();
   assert.equal(microphones, 1);
-  time = 65000; assert.equal(monitors.length, 0, 'no silence monitor installed'); button().props.onClick(); render();
+  time = 65000;
+  assert.equal(monitors.length, autoStopOnSilence ? 1 : 0, 'only conversations monitor silence');
+  if (autoStopOnSilence) {
+    monitors[0].callback();
+    monitors[0].callback();
+    assert.equal(monitors[0].stops, 1, 'release the analyser when stopping');
+  } else button().props.onClick();
+  render();
   assert.equal(recordings.length, 0, 'do not submit before the final audio chunk');
   assert.equal(trackStops, 0, 'do not release tracks before recorder finalization');
   assert.equal(button().props.disabled, true, 'cannot start a new capture while finalizing');
@@ -97,7 +106,9 @@ test('manual stop sends one long recording; silence never submits and a later tu
   assert.equal(button().props['aria-label'], 'Start recording');
   button().props.onClick(); await flush(); render();
   assert.equal(microphones, 2, 'user can explicitly start another turn');
-  assert.equal(monitors.length, 0, 'silence cannot stop any turn');
+  assert.equal(monitors.length, autoStopOnSilence ? 2 : 0);
+  if (autoStopOnSilence) monitors[0].callback();
+  assert.equal(finalEvents.length, 0, 'a stale analyser cannot stop the next turn');
   time = 70000; button().props.onClick();
   finalEvents.splice(0).forEach(deliver => deliver());
   assert.equal(recordings.length, 2, 'manual stop still submits');
@@ -105,6 +116,7 @@ test('manual stop sends one long recording; silence never submits and a later tu
   button().props.onClick(); await flush(); render();
   time = 75000; button().props.onClick(); render();
   props.disabled = true; render();
+  if (autoStopOnSilence) monitors[2].callback();
   finalEvents.splice(0).forEach(deliver => deliver());
   assert.equal(recordings.length, 2, 'cancelling while finalizing must not send a late recording');
 
