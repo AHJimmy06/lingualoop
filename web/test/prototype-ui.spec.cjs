@@ -27,6 +27,7 @@ const { LanguagePracticeSetupView, DefaultTopicTiles } = require('../src/feature
 const { PracticeSettingsDialog } = require('../src/features/language-practice/PracticeSettingsDialog.tsx');
 const { PracticeCards, PracticeCatalogue, CustomPracticeView, PracticeDetails } = require('../src/features/language-practice/PracticeCatalogue.tsx');
 const { SubmissionsTable } = require('../src/features/teacher/TeacherResultsView.tsx');
+const { TeacherReportDetailsView } = require('../src/features/teacher/TeacherReportDetailsView.tsx');
 const { TeacherPracticesDialog } = require('../src/features/teacher/TeacherPracticesDialog.tsx');
 const { TeacherResultsClient } = require('../src/features/teacher/teacher-results-client.ts');
 const { TeacherPracticesView } = require('../src/features/teacher/TeacherPracticesView.tsx');
@@ -305,7 +306,7 @@ test('table optional report callback replaces only available report links and ke
 });
 
 test('saved browser filters ownership, retries, navigates one dialog and ignores stale results after Back or Close', async () => {
-  const originals = { list: LanguagePracticeClient.prototype.listPractices, submissions: TeacherResultsClient.prototype.listSubmissions, report: TeacherResultsClient.prototype.getReport, profile: authSession.currentProfile };
+  const originals = { list: LanguagePracticeClient.prototype.listPractices, submissions: TeacherResultsClient.prototype.listSubmissions, report: TeacherResultsClient.prototype.getReportDetails, profile: authSession.currentProfile };
   authSession.currentProfile = { ownerId: id, name: 'Teacher', email: 'teacher@example.com', role: 'teacher' };
   const owned = { id, teacherId: id, teacherName: 'Teacher', title: 'Owned practice', setup: { level: 'B2', durationMinutes: 10 }, parameters: [] };
   const foreign = { ...owned, id: 'other', teacherId: 'other', title: 'Foreign practice' };
@@ -313,7 +314,7 @@ test('saved browser filters ownership, retries, navigates one dialog and ignores
   const lists = []; const entries = []; const reports = [];
   LanguagePracticeClient.prototype.listPractices = () => { const request = deferred(); lists.push(request); return request.promise; };
   TeacherResultsClient.prototype.listSubmissions = practiceId => { assert.equal(practiceId, id); const request = deferred(); entries.push(request); return request.promise; };
-  TeacherResultsClient.prototype.getReport = (practiceId, sessionId) => { assert.equal(practiceId, id); assert.equal(sessionId, id); const request = deferred(); reports.push(request); return request.promise; };
+  TeacherResultsClient.prototype.getReportDetails = (practiceId, sessionId) => { assert.equal(practiceId, id); assert.equal(sessionId, id); const request = deferred(); reports.push(request); return request.promise; };
   const h = harness(() => TeacherPracticesDialog({}));
   async function commitEffects() { h.restartEffects(); h.render(); await h.effects(); return h.render(); }
   const flush = () => new Promise(done => setImmediate(done));
@@ -336,12 +337,15 @@ test('saved browser filters ownership, retries, navigates one dialog and ignores
     find(tree, node => text(node).startsWith('View submissions')).props.onClick(); await commitEffects();
     entries[0].resolve([student]); await flush(); tree = h.render();
     find(tree, node => node.type === SubmissionsTable).props.onViewReport(student); await commitEffects();
-    const saved = { createdAt: date, summary: 'Saved evidence' };
+    assert.equal(nodes(h.render()).some(node => node.type === TeacherReportDetailsView), false);
+    const saved = { report: { createdAt: date, summary: 'Saved evidence' }, session: { topic: 'travel', level: 'B2', turns: [] }, learningSupport: null };
     reports[0].resolve(saved); await flush(); tree = h.render();
-    assert.equal(find(tree, node => node.type === PracticeReportContent).props.report, saved);
-    assert.match(text(tree), /Read-only persisted report/);
+    const details = find(tree, node => node.type === TeacherReportDetailsView);
+    assert.equal(details.props.details, saved);
+    assert.match(text(TeacherReportDetailsView(details.props)), /Export to PDF/);
+    assert.match(text(TeacherReportDetailsView(details.props)), /Read-only persisted report/);
     find(tree, node => text(node) === 'Back').props.onClick(); tree = await commitEffects();
-    assert.equal(nodes(tree).filter(node => node.type === PracticeReportContent).length, 0);
+    assert.equal(nodes(tree).filter(node => node.type === TeacherReportDetailsView).length, 0);
     find(tree, node => text(node) === 'Back').props.onClick(); await commitEffects();
     entries[1].resolve([student]); await flush();
     assert.equal(nodes(h.render()).filter(node => node.type === SubmissionsTable).length, 0, 'late submissions cannot replace list page');
@@ -357,7 +361,7 @@ test('saved browser filters ownership, retries, navigates one dialog and ignores
   } finally {
     h.restore(); LanguagePracticeClient.prototype.listPractices = originals.list;
     TeacherResultsClient.prototype.listSubmissions = originals.submissions;
-    TeacherResultsClient.prototype.getReport = originals.report;
+    TeacherResultsClient.prototype.getReportDetails = originals.report;
     authSession.currentProfile = originals.profile;
   }
 });
@@ -397,7 +401,7 @@ test('shared report renders exact evidence and empty states without student-muta
   const html = renderToStaticMarkup(React.createElement(PracticeReportContent, { report }));
   for (const phrase of ['Performance summary', 'No evidence-backed corrections', 'Observed strengths', 'Next practice', 'Not assessed', 'Insufficient evidence', '&lt;script&gt;']) assert.ok(html.includes(phrase), phrase);
   assert.doesNotMatch(html, /Finish practice|Start recording|Start practice|<script>/);
-  assert.match(fs.readFileSync(path.join(__dirname, '../src/features/teacher/TeacherResultsView.tsx'), 'utf8'), /<PracticeReportContent report=\{report\} \/>/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/features/teacher/TeacherResultsView.tsx'), 'utf8'), /<TeacherReportDetailsView details=\{report\}/);
   assert.match(fs.readFileSync(path.join(__dirname, '../src/features/language-practice/PracticeReportView.tsx'), 'utf8'), /<PracticeReportContent report=\{report\} session=\{session\} learningSupport=\{learningSupport\}/);
 });
 

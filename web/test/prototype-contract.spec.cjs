@@ -103,7 +103,15 @@ test('teacher submissions and saved report use GET only, strict DTOs and nullabl
   assert.deepEqual(await client.listSubmissions(id), [submission]);
   body = report;
   assert.deepEqual(await client.getReport(id, other), report);
-  assert.deepEqual(calls, [`/api/language-practice/practices/${id}/submissions`, `/api/language-practice/practices/${id}/submissions/${other}/report`]);
+  const turn = { sequence: 1, transcript: 'I arrived.', assistantResponse: 'Welcome!', completedAt: date };
+  const details = { report, session: { level: 'A2', topic: 'travel', turns: [turn] }, learningSupport: null };
+  body = details;
+  assert.deepEqual(await client.getReportDetails(id, other), details);
+  assert.deepEqual(calls, [`/api/language-practice/practices/${id}/submissions`, `/api/language-practice/practices/${id}/submissions/${other}/report`, `/api/language-practice/practices/${id}/submissions/${other}/report/details`]);
+  for (const invalid of [report, { ...details, session: { ...details.session, turns: [turn, turn] } }]) {
+    body = invalid;
+    await assert.rejects(client.getReportDetails(id, other), { kind: 'invalid-response' });
+  }
   for (const invalid of [{ ...submission, password: 'bad' }, { ...submission, reportAvailable: 'true' }, { ...submission, status: ['EXPIRED'] }, { ...submission, completedAt: 'bad' }, { ...submission, studentEmail: 'bad' }]) {
     body = { submissions: [invalid] };
     await assert.rejects(client.listSubmissions(id), { kind: 'invalid-response' });

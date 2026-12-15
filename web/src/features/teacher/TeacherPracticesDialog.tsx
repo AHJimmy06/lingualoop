@@ -3,10 +3,10 @@ import { Dialog } from '@base-ui/react/dialog';
 import { authSession } from '../../auth-session';
 import { Button } from '../../components/ui/button';
 import { PracticeDetails } from '../language-practice/PracticeCatalogue';
-import { PracticeReportContent } from '../language-practice/PracticeReportContent';
-import { LanguagePracticeClient, LanguagePracticeClientError, type LanguagePracticeReport, type TeacherPractice } from '../language-practice/language-practice-client';
+import { TeacherReportDetailsView } from './TeacherReportDetailsView';
+import { LanguagePracticeClient, LanguagePracticeClientError, type TeacherPractice } from '../language-practice/language-practice-client';
 import { SubmissionsTable } from './TeacherResultsView';
-import { TeacherResultsClient, type PracticeSubmission } from './teacher-results-client';
+import { TeacherResultsClient, type PracticeSubmission, type TeacherReportDetails } from './teacher-results-client';
 
 type Selection = { page: 'list' }
   | { page: 'submissions'; practice: TeacherPractice }
@@ -23,7 +23,7 @@ export function TeacherPracticesDialog({ catalogueVersion = 0 }: { catalogueVers
   const [selection, setSelection] = useState<Selection>({ page: 'list' });
   const [practices, setPractices] = useState<TeacherPractice[]>([]);
   const [submissions, setSubmissions] = useState<PracticeSubmission[]>([]);
-  const [report, setReport] = useState<LanguagePracticeReport | null>(null);
+  const [report, setReport] = useState<TeacherReportDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +64,7 @@ export function TeacherPracticesDialog({ catalogueVersion = 0 }: { catalogueVers
             if (!active) return;
             setSubmissions(entries);
           } else {
-            const saved = await resultsClient.getReport(selection.practice.id, selection.sessionId);
+            const saved = await resultsClient.getReportDetails(selection.practice.id, selection.sessionId);
             if (!active) return;
             setReport(saved);
           }
@@ -125,7 +125,7 @@ export function TeacherPracticesDialog({ catalogueVersion = 0 }: { catalogueVers
                 <Button className="w-fit" variant="outline" onClick={() => navigate({ page: 'submissions', practice })}>View submissions<span className="sr-only"> for {practice.title}</span></Button>
               </div>)}</div>
             : selection.page === 'submissions' ? <SubmissionsTable submissions={submissions} practiceId={selection.practice.id} onViewReport={student => navigate({ page: 'report', practice: selection.practice, sessionId: student.sessionId, student })} />
-            : report && <><p className="mb-4 text-sm text-muted-foreground">Read-only persisted report · Saved <time dateTime={report.createdAt}>{timestamp(report.createdAt)}</time></p><PracticeReportContent report={report} /></>}
+            : report && <TeacherReportDetailsView details={report} practiceTitle={selection.practice.title} />}
         </div>
       </Dialog.Popup>
     </Dialog.Portal>

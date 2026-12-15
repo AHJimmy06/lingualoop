@@ -11,7 +11,9 @@ const topicSearchTerms: Record<SessionDetail['topic'], string> = {
   'everyday-conversation': 'everyday conversations',
 };
 
-function youtubeSearchUrl(session: SessionDetail, report: LanguagePracticeReport): string {
+type ReportSession = Pick<SessionDetail, 'topic' | 'level' | 'turns'>;
+
+function youtubeSearchUrl(session: ReportSession, report: LanguagePracticeReport): string {
   // Practice requirements are teacher-authored goals, never transcript-derived personal text.
   const goals = (report.parameterCoverage ?? []).slice(0, 2).map(item => item.requirement)
     .map(value => value.normalize('NFKC').replace(/[^\p{L}\p{N}\s'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100))
@@ -23,7 +25,7 @@ function youtubeSearchUrl(session: SessionDetail, report: LanguagePracticeReport
 /** Saved report presentation: data loading remains in the route and audio in its dedicated control. */
 export function PracticeReportContent({ report, session = null, turnsUnavailable = false, learningSupport = null }: {
   report: LanguagePracticeReport;
-  session?: SessionDetail | null;
+  session?: ReportSession | null;
   turnsUnavailable?: boolean;
   learningSupport?: ReportLearningSupport | null;
 }) {

@@ -47,7 +47,8 @@ test('results and saved reports expand with authenticated spacing and local tabl
   assert.doesNotMatch(view, /max-w-3xl|max-w-5xl/);
   assert.match(view, /overflow-x-auto rounded-xl border bg-card/);
   assert.match(view, /w-full min-w-\[720px\]/);
-  assert.match(view, /<PracticeReportContent report=\{report\} \/>/);
+  assert.match(view, /<TeacherReportDetailsView details=\{report\}/);
+  assert.match(source('teacher/TeacherReportDetailsView.tsx'), /<PracticeReportContent report=\{report\} session=\{session\} learningSupport=\{learningSupport\}/);
 });
 
 test('teacher detail text can shrink inside nested grids and wrap unbroken valid values', () => {

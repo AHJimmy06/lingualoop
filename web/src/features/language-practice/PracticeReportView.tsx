@@ -68,7 +68,7 @@ export function PracticeReportView() {
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Practice complete</p>
         <h1 id="report-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Your practice report</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Review saved evidence from your session and choose what to practice next.</p>
-        {canExport && <button type="button" className="app-action mt-4" aria-describedby="report-export-hint" onClick={() => window.print()}>Export to PDF</button>}
+        {canExport && <button type="button" className="practice-report-export mt-4" aria-describedby="report-export-hint" onClick={() => window.print()}>Export to PDF</button>}
         {canExport && <p id="report-export-hint" className="mt-1 text-xs text-muted-foreground">Choose Save as PDF in the print dialog. Audio playback is not included.</p>}
       </header>
 

@@ -147,6 +147,19 @@ export class PracticeCatalogueController {
     if (!result) throw new HttpException('Not found.', 404);
     return result;
   }
+  @Get(':id/submissions/:sessionId/report/details')
+  @Roles('teacher')
+  @Header('Cache-Control', 'private, no-store, max-age=0')
+  @Header('Pragma', 'no-cache')
+  async submissionReportDetails(@Param('id') id: string, @Param('sessionId') sessionId: string, @Req() request: Request) {
+    const identity = this.identity(request);
+    if (!PRACTICE_UUID.test(id) || !PRACTICE_UUID.test(sessionId)) throw new HttpException('Not found.', 404);
+    let result;
+    try { result = await this.reports.findTeacherReportDetails(identity.ownerId, id, sessionId); }
+    catch { throw new HttpException('Report unavailable.', 503); }
+    if (!result) throw new HttpException('Not found.', 404);
+    return result;
+  }
   @Get(':id/image')
   @Header('Cache-Control', 'private, no-store, max-age=0')
   @Header('Pragma', 'no-cache')

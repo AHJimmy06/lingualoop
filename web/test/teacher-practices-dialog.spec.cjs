@@ -26,15 +26,14 @@ test('browser isolates GET-only saved evidence, filters before empty checks and 
   const view = source('teacher/TeacherPracticesDialog.tsx');
   assert.match(view, /TeacherResultsClient/);
   assert.match(view, /listSubmissions\(selection.practice.id\)/);
-  assert.match(view, /getReport\(selection.practice.id, selection.sessionId\)/);
+  assert.match(view, /getReportDetails\(selection.practice.id, selection.sessionId\)/);
   assert.match(view, /practice.teacherId === ownerId/);
   assert.match(view, /ownedPractices.length === 0/);
   assert.match(view, /return \(\) => \{ active = false; \}/);
   assert.match(view, /if \(!active\) return/);
   assert.match(view, /Loading saved results/);
   assert.match(view, /Try again/);
-  assert.match(view, /<PracticeReportContent report=\{report\} \/>/);
-  assert.match(view, /Read-only persisted report/);
+  assert.match(view, /<TeacherReportDetailsView details=\{report\}/);
   assert.doesNotMatch(view, /createSession|createCustomSession|createPractice|generateReport|<PracticeCards|<Dialog.Root[\s\S]*<Dialog.Root/);
 });
 

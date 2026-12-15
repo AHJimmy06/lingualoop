@@ -3,9 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { authSession } from '../../auth-session';
 import { Button } from '../../components/ui/button';
 import { RoleHeader } from '../auth/RoleHeader';
-import { LanguagePracticeClient, LanguagePracticeClientError, type TeacherPractice, type LanguagePracticeReport } from '../language-practice/language-practice-client';
-import { PracticeReportContent } from '../language-practice/PracticeReportContent';
-import { TeacherResultsClient, type PracticeSubmission } from './teacher-results-client';
+import { LanguagePracticeClient, LanguagePracticeClientError, type TeacherPractice } from '../language-practice/language-practice-client';
+import { TeacherReportDetailsView } from './TeacherReportDetailsView';
+import { TeacherResultsClient, type PracticeSubmission, type TeacherReportDetails } from './teacher-results-client';
 
 function timestamp(value: string) { return new Date(value).toLocaleString(); }
 export function SubmissionsTable({ submissions, practiceId, onViewReport }: {
@@ -36,7 +36,7 @@ export function TeacherResultsView() {
   const resultsClient = useMemo(() => new TeacherResultsClient(authSession), []);
   const [practice, setPractice] = useState<TeacherPractice | null>(null);
   const [submissions, setSubmissions] = useState<PracticeSubmission[] | null>(null);
-  const [report, setReport] = useState<LanguagePracticeReport | null>(null);
+  const [report, setReport] = useState<TeacherReportDetails | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -50,7 +50,7 @@ export function TeacherResultsView() {
         if (active) setPractice(selected);
         const entries = await resultsClient.listSubmissions(practiceId);
         if (active) setSubmissions(entries);
-        const saved = sessionId ? await resultsClient.getReport(practiceId, sessionId) : null;
+        const saved = sessionId ? await resultsClient.getReportDetails(practiceId, sessionId) : null;
         if (active) setReport(saved);
       } catch (failure) {
         if (active) setError(failure instanceof LanguagePracticeClientError && failure.kind === 'not-found'
@@ -70,7 +70,7 @@ export function TeacherResultsView() {
     {!loading && practice && <header className="mb-6 rounded-xl border bg-primary/5 p-5"><h2 className="text-xl font-semibold break-words">{practice.title}</h2><p className="mt-1 text-sm text-muted-foreground">{practice.setup.level} · {practice.setup.durationMinutes} minutes · {practice.setup.topic.replaceAll('-', ' ')}</p>
       {student && <p className="mt-3 text-sm break-words">{student.studentName} · {student.studentEmail}<br />Started {timestamp(student.startedAt)} · Completed {student.completedAt ? timestamp(student.completedAt) : 'not recorded'}</p>}
     </header>}
-    {!loading && report && <><p className="mb-4 text-sm text-muted-foreground">Read-only persisted report · Saved <time dateTime={report.createdAt}>{timestamp(report.createdAt)}</time></p><PracticeReportContent report={report} /></>}
+    {!loading && report && report.report.sessionId === sessionId && practice?.id === practiceId && <TeacherReportDetailsView details={report} practiceTitle={practice.title} />}
     {!loading && !sessionId && submissions && <SubmissionsTable submissions={submissions} practiceId={practiceId} />}
   </main>;
 }

@@ -315,6 +315,48 @@ export class LanguagePracticeReportStore {
     } catch { throw new LanguagePracticeReportStoreError(); }
   }
 
+  /** Exportable details for an owning teacher. Reads only saved data in the same authorized query. */
+  async findTeacherReportDetails(teacherId: string, practiceId: string, sessionId: string) {
+    uuid(teacherId);
+    uuid(practiceId);
+    uuid(sessionId);
+    try {
+      const [result] = rows(await this.executor.query(`
+        SELECT r.content, r.report_language, r.generated_with_ai, r.created_at, r.parameter_coverage,
+          s.parameters_snapshot, s.topic, s.level,
+          ARRAY(SELECT t.sequence FROM lingualoop_language_practice_turns AS t
+            WHERE t.session_id = s.id AND t.status = 'COMPLETED' AND btrim(t.transcript) <> '') AS student_sequences,
+          COALESCE((SELECT jsonb_agg(recent ORDER BY recent.sequence) FROM (
+            SELECT t.sequence, LEFT(t.transcript, 30000) AS transcript,
+              LEFT(t.assistant_response, 2000) AS assistant_response, t.completed_at, t.spanish_correction_evidence
+            FROM lingualoop_language_practice_turns AS t
+            WHERE t.session_id = s.id AND t.status = 'COMPLETED'
+            ORDER BY t.sequence DESC LIMIT 256
+          ) AS recent), '[]'::jsonb) AS completed_turns
+        FROM lingualoop_language_practice_reports AS r
+        INNER JOIN lingualoop_language_practice_sessions AS s ON s.id = r.session_id
+        INNER JOIN lingualoop_practices AS p ON p.id = s.practice_id
+        WHERE s.id = $3::uuid AND p.id = $2::uuid AND p.teacher_id = $1::uuid
+      `, [teacherId, practiceId, sessionId]), 0, 1);
+      if (!result) return null;
+      const row = object(result);
+      const savedReport = report(row, sessionId);
+      if (typeof row.topic !== 'string' || typeof row.level !== 'string' ||
+          !Array.isArray(row.completed_turns) || row.completed_turns.length > 256) throw new LanguagePracticeReportStoreError();
+      const evidence = row.completed_turns.map(completedTurn);
+      const turns = row.completed_turns.map((item, index) => {
+        const turn = object(item);
+        if (typeof turn.assistant_response !== 'string') throw new LanguagePracticeReportStoreError();
+        return { sequence: evidence[index].sequence, transcript: evidence[index].transcript.slice(0, 30000),
+          assistantResponse: turn.assistant_response.slice(0, 2000), completedAt: timestamp(turn.completed_at) };
+      });
+      const content = object(row.content);
+      const learningSupport = Object.hasOwn(content, 'learningSupport')
+        ? parseReportLearningSupport(content.learningSupport, { report: savedReport, turns: evidence }) : null;
+      return { report: savedReport, session: { topic: row.topic, level: row.level, turns }, learningSupport };
+    } catch { throw new LanguagePracticeReportStoreError(); }
+  }
+
   async beginAiReport(ownerId: string, sessionId: string): Promise<BeginAiReportResult> {
     uuid(ownerId);
     uuid(sessionId);

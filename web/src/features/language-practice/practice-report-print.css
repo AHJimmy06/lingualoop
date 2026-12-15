@@ -1,3 +1,7 @@
+.practice-report-export {
+  @apply inline-flex min-h-10 items-center justify-center rounded-4xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50;
+}
+
 @media print {
   /* Remove app chrome and let the report use the full printable area. */
   body:has([data-practice-report-print]) :not(:has([data-practice-report-print]), [data-practice-report-print], [data-practice-report-print] *) {
@@ -6,7 +10,7 @@
 
   body:has([data-practice-report-print]),
   body :has([data-practice-report-print]),
-  main[data-practice-report-print] {
+  [data-practice-report-print] {
     display: block !important;
     position: static !important;
     width: auto !important;
@@ -20,6 +24,12 @@
     margin: 0 !important;
     padding: 0 !important;
     animation: none !important;
+    transform: none !important;
+    /* Keep the individual property distinct when the CSS optimizer merges transforms. */
+    translate: var(--practice-report-print-translate, none) !important;
+    opacity: 1 !important;
+    border: 0 !important;
+    box-shadow: none !important;
   }
 
   [data-practice-report-print] {
