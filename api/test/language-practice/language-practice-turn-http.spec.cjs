@@ -10,6 +10,7 @@ const { LanguagePracticeTurnController } = require('../../dist/language-practice
 const { LANGUAGE_PRACTICE_SESSION_STORE, LANGUAGE_PRACTICE_TURN_STORE } = require('../../dist/language-practice/language-practice-session.providers.js');
 const { LANGUAGE_PRACTICE_TURN_SERVICE } = require('../../dist/language-practice/language-practice-turn.providers.js');
 const { LanguagePracticeTurnAdmissionError } = require('../../dist/language-practice/language-practice-turn-store.js');
+const { LanguagePracticeTurnService, PracticeTurnUnavailableError } = require('../../dist/language-practice/language-practice-turn.service.js');
 
 const token = 'test-access-token';
 const ownerId = '550e8400-e29b-41d4-a716-446655440000';
@@ -37,9 +38,11 @@ async function createServer(t, overrides = {}) {
         },
       } },
       { provide: LANGUAGE_PRACTICE_TURN_STORE, useValue: { async listCompletedTurns(owner, id) {
-        calls.completed.push({ owner, id }); return [{ sequence: 1, transcript: 'Hello', assistantResponse: 'Good!', completedAt: '2026-09-24T12:01:00.000Z' }];
+        calls.completed.push({ owner, id });
+        if (overrides.listCompletedTurns) return overrides.listCompletedTurns(owner, id);
+        return [{ sequence: 1, transcript: 'Hello', assistantResponse: 'Good!', completedAt: '2026-09-24T12:01:00.000Z' }];
       } } },
-      { provide: LANGUAGE_PRACTICE_TURN_SERVICE, useValue: {
+      { provide: LANGUAGE_PRACTICE_TURN_SERVICE, useValue: overrides.turnService ?? {
         reportResponseSessionFailure() { calls.diagnostics.push('response_session'); },
         async processTurn(owner, id, client, audio) {
           calls.turns.push({ owner, id, client, audio, audioAtCall: Buffer.from(audio.buffer) });
@@ -52,14 +55,19 @@ async function createServer(t, overrides = {}) {
         if (value !== token) throw new InvalidBearerTokenError();
         return { issuer: 'local', subject: '550e8400-e29b-41d4-a716-446655440002', sessionId };
       } } },
-      { provide: LINGUALOOP_IDENTITY_STORE, useValue: { async findOwnerByIdentity() { return ownerId; }, async findAccountByOwner() { return { name: 'Student', email: 'student@example.test', role: 'student' }; } } },
-      { provide: LINGUALOOP_SESSION_STORE, useValue: { async isSessionActive(owner, session) { return owner === ownerId && session === sessionId; } } },
+      { provide: LINGUALOOP_IDENTITY_STORE, useValue: { async findOwnerByIdentity() { return overrides.verifiedOwner ?? ownerId; }, async findAccountByOwner() { return { name: 'Student', email: 'student@example.test', role: overrides.role ?? 'student' }; } } },
+      { provide: LINGUALOOP_SESSION_STORE, useValue: { async isSessionActive(owner, session) { return owner === (overrides.verifiedOwner ?? ownerId) && session === sessionId; } } },
       ConfiguredVerifiedRequestGuard,
       require('../../dist/auth/role.guard.js').RoleGuard,
     ],
   })(TestModule);
   const app = await NestFactory.create(TestModule, { logger: false });
   await app.listen(0, '127.0.0.1');
+  if (overrides.onStreamClose) {
+    app.getHttpServer().on('request', (request, response) => {
+      if (request.url.endsWith('/turns/stream')) response.once('close', overrides.onStreamClose);
+    });
+  }
   t.after(async () => { await app.close(); });
   const address = app.getHttpServer().address();
   return { base: `http://127.0.0.1:${address.port}`, calls };
@@ -189,7 +197,6 @@ test('replayed turns return null audio without paid inference fields', async (t)
 });
 
 test('returns a repeat signal only for confirmed failure and still wipes the recording', async (t) => {
-  const { PracticeTurnUnavailableError } = require('../../dist/language-practice/language-practice-turn.service.js');
   for (const repeat of [true, false]) {
     const { base, calls } = await createServer(t, { processTurn() { throw new PracticeTurnUnavailableError(repeat); } });
     const response = await fetch(`${base}/language-practice/sessions/${sessionId}/turns`, { method: 'POST', headers: authHeaders, body: multipart() });
@@ -199,4 +206,240 @@ test('returns a repeat signal only for confirmed failure and still wipes the rec
     assert.deepEqual(calls.turns[0].audio.buffer, Buffer.alloc(calls.turns[0].audio.buffer.length));
     assert.deepEqual(calls.session, []);
   }
+});
+
+const streamTranscript = 'Actual STT: a train\nthen a ferry.';
+const turnId = '423e4567-e89b-42d3-a456-426614174000';
+const completedAt = '2026-09-24T12:01:00.000Z';
+const assistantResponse = 'Where did you take the ferry?';
+const wav = Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000', 'hex');
+const progress = { type: 'transcript', clientTurnId, turnId, transcript: streamTranscript };
+
+function streamFixture(options = {}) {
+  const calls = { reserve: [], stt: [], coach: [], tts: [], complete: [], fail: [], diagnostics: [] };
+  const pending = { id: turnId, clientTurnId, sequence: 1, status: 'PROCESSING', leaseToken: 'lease',
+    transcript: null, assistantResponse: null, completedAt: null };
+  let persisted;
+  const turnService = new LanguagePracticeTurnService({
+    turnStore: {
+      async reserveTurn(...args) {
+        calls.reserve.push(args);
+        if (args[0] !== ownerId || args[1] !== sessionId) throw new LanguagePracticeTurnAdmissionError('not_found');
+        return persisted ? { turn: persisted, replay: true } : { turn: pending, replay: false };
+      },
+      async completeTurn(owner, session, turn, lease, transcript, reply) {
+        calls.complete.push([owner, session, turn, lease]);
+        persisted = { ...pending, status: 'COMPLETED', transcript, assistantResponse: reply, completedAt };
+        return true;
+      },
+      async failTurn(...args) { calls.fail.push(args); return options.failureConfirmed ?? false; },
+    },
+    sessions: { async getOwnedSession() { return { level: 'B1', topic: 'travel', difficulty: null, activity: options.activity }; } },
+    history: { async getCompletedHistory() { return []; } },
+    speechToText: { async transcribeBounded(buffer, mimeType) {
+      calls.stt.push({ buffer, atCall: Buffer.from(buffer), mimeType });
+      return streamTranscript;
+    } },
+    coach: { async respond(input) {
+      calls.coach.push(input.transcript);
+      await options.coachGate;
+      return { assistantResponse, correctedPhrase: '', feedback: '' };
+    } },
+    synthesis: { async synthesizeLocal(...args) {
+      calls.tts.push(args);
+      if (options.ttsFailure) throw new Error('Private TTS provider sentinel');
+      return wav;
+    } },
+    diagnostics: { report(...args) { calls.diagnostics.push(args); } },
+  });
+  return {
+    turnService, calls,
+    async listCompletedTurns(owner, session) {
+      assert.equal(owner, ownerId);
+      assert.equal(session, sessionId);
+      return persisted ? [{ sequence: 1, transcript: persisted.transcript, assistantResponse: persisted.assistantResponse, completedAt }] : [];
+    },
+  };
+}
+
+function streamRequest(base, options = {}) {
+  return fetch(`${base}/language-practice/sessions/${sessionId}/turns/stream`, {
+    method: 'POST', headers: authHeaders, body: multipart(), signal: AbortSignal.timeout(5000), ...options,
+  });
+}
+
+function assertStream(response) {
+  assert.equal(response.status, 201);
+  assert.match(response.headers.get('content-type'), /^application\/x-ndjson(?:;|$)/i);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.equal(response.headers.get('x-accel-buffering'), 'no');
+}
+
+async function* readEvents(response) {
+  const decoder = new TextDecoder();
+  let pending = '';
+  for await (const bytes of response.body) {
+    pending += decoder.decode(bytes, { stream: true });
+    let newline;
+    while ((newline = pending.indexOf('\n')) !== -1) {
+      yield JSON.parse(pending.slice(0, newline));
+      pending = pending.slice(newline + 1);
+    }
+  }
+  assert.equal(pending + decoder.decode(), '', 'every event is newline terminated');
+}
+
+async function collectEvents(response) {
+  const events = [];
+  for await (const event of readEvents(response)) events.push(event);
+  return events;
+}
+
+function expectedResult(reply, audio) {
+  return {
+    id: turnId, clientTurnId, sequence: 1, status: 'COMPLETED', transcript: streamTranscript,
+    assistantResponse: reply, completedAt, audioMimeType: audio ? 'audio/wav' : null,
+    audioBase64: audio ? audio.toString('base64') : null,
+    session: { ...row, turns: [{ sequence: 1, transcript: streamTranscript, assistantResponse: reply, completedAt }] },
+  };
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('stream shows actual STT while coach is blocked and then emits exactly the committed legacy DTO with WAV', async (t) => {
+  const coach = deferred();
+  const fixture = streamFixture({ coachGate: coach.promise });
+  const server = await createServer(t, fixture);
+  const events = (async function* () {
+    const response = await streamRequest(server.base);
+    await assertStatus(response, 201);
+    assertStream(response);
+    yield* readEvents(response);
+  })();
+  try {
+    assert.deepEqual(await events.next(), { value: progress, done: false });
+    assert.deepEqual(fixture.calls.coach, [streamTranscript]);
+    assert.deepEqual(fixture.calls.tts, []);
+    assert.deepEqual(fixture.calls.complete, []);
+    assert.deepEqual(server.calls.session, []);
+  } finally {
+    coach.resolve();
+  }
+  const legacyServer = await createServer(t, streamFixture());
+  const legacy = await fetch(`${legacyServer.base}/language-practice/sessions/${sessionId}/turns`, {
+    method: 'POST', headers: authHeaders, body: multipart(),
+  });
+  await assertStatus(legacy, 201);
+  assert.match(legacy.headers.get('content-type'), /^application\/json/);
+  const legacyResult = await legacy.json();
+  assert.deepEqual(legacyResult, expectedResult(assistantResponse, wav));
+  assert.deepEqual(await events.next(), { value: { type: 'result', result: legacyResult }, done: false });
+  assert.deepEqual(await events.next(), { value: undefined, done: true });
+  assert.deepEqual(fixture.calls.reserve, [[ownerId, sessionId, clientTurnId], [ownerId, sessionId, clientTurnId]]);
+  assert.deepEqual(fixture.calls.complete, [[ownerId, sessionId, turnId, 'lease']]);
+  assert.deepEqual(fixture.calls.tts, [[assistantResponse, 'en']]);
+  assert.deepEqual(server.calls.session, [{ owner: ownerId, id: sessionId }]);
+  assert.deepEqual(server.calls.completed, [{ owner: ownerId, id: sessionId }]);
+  const [stt] = fixture.calls.stt;
+  assert.equal(stt.mimeType, 'audio/webm');
+  assert.deepEqual(stt.atCall, Buffer.from('encoded audio'));
+  assert.deepEqual(stt.buffer, Buffer.alloc(stt.atCall.length));
+});
+
+test('stream rejects unverified, non-student, invalid upload and wrong-owner requests before progress', async (t) => {
+  for (const scenario of [
+    { request: { headers: {} }, status: 401, message: 'Unauthorized.' },
+    { server: { role: 'teacher' }, status: 403, message: 'Forbidden.' },
+    { request: { body: multipart(null) }, status: 400, message: 'Invalid practice audio.', error: 'Bad Request' },
+    { server: { verifiedOwner: otherOwnerId }, status: 404, message: 'Not found.', reserve: [[otherOwnerId, sessionId, clientTurnId]] },
+  ]) {
+    const fixture = streamFixture();
+    const server = await createServer(t, { ...fixture, ...scenario.server });
+    const response = await streamRequest(server.base, scenario.request);
+    await assertStatus(response, scenario.status);
+    assert.match(response.headers.get('content-type'), /^application\/json/);
+    assert.deepEqual(await response.json(), { statusCode: scenario.status, message: scenario.message,
+      ...(scenario.error ? { error: scenario.error } : {}) });
+    assert.deepEqual(fixture.calls, { reserve: scenario.reserve ?? [], stt: [], coach: [], tts: [], complete: [], fail: [], diagnostics: [] });
+    assert.deepEqual(server.calls.session, []);
+    assert.deepEqual(server.calls.completed, []);
+  }
+});
+
+test('stream disconnect after STT cannot cancel persistence; reconnect replay only returns the saved result', async (t) => {
+  const coach = deferred();
+  const disconnected = deferred();
+  const reread = deferred();
+  const fixture = streamFixture({ coachGate: coach.promise });
+  const server = await createServer(t, { ...fixture, onStreamClose: disconnected.resolve,
+    async listCompletedTurns(...args) {
+      const turns = await fixture.listCompletedTurns(...args);
+      reread.resolve();
+      return turns;
+    },
+  });
+  const abort = new AbortController();
+  const deadline = AbortSignal.timeout(5000);
+  const waitFor = (promise) => Promise.race([promise, new Promise((_, reject) => {
+    if (deadline.aborted) reject(deadline.reason);
+    else deadline.addEventListener('abort', () => reject(deadline.reason), { once: true });
+  })]);
+  try {
+    const response = await streamRequest(server.base, { signal: AbortSignal.any([abort.signal, deadline]) });
+    await assertStatus(response, 201);
+    const events = readEvents(response);
+    assert.deepEqual(await events.next(), { value: progress, done: false });
+    abort.abort();
+    await waitFor(disconnected.promise);
+    await assert.rejects(events.next(), { name: 'AbortError' });
+    assert.deepEqual(fixture.calls.complete, []);
+  } finally {
+    coach.resolve();
+  }
+  await waitFor(reread.promise);
+  const replay = await streamRequest(server.base);
+  assertStream(replay);
+  assert.deepEqual(await collectEvents(replay), [{ type: 'result', result: expectedResult(assistantResponse, null) }]);
+  assert.equal(fixture.calls.stt.length, 1);
+  assert.equal(fixture.calls.coach.length, 1);
+  assert.equal(fixture.calls.tts.length, 1);
+  assert.equal(fixture.calls.complete.length, 1);
+  assert.deepEqual(fixture.calls.fail, []);
+  assert.deepEqual(fixture.calls.diagnostics, []);
+});
+
+test('stream terminal errors are sanitized and signal repeat only on confirmed failure', async (t) => {
+  for (const options of [{ ttsFailure: true, failureConfirmed: true }, { ttsFailure: true }, { sessionFailure: true }]) {
+    const fixture = streamFixture(options);
+    const server = await createServer(t, { ...fixture, sessionFailure: options.sessionFailure });
+    const response = await streamRequest(server.base);
+    await assertStatus(response, 201);
+    assertStream(response);
+    assert.deepEqual(await collectEvents(response), [progress,
+      { type: 'error', status: 503, ...(options.failureConfirmed ? { code: 'repeat_response' } : {}) }]);
+    assert.equal(fixture.calls.complete.length, options.sessionFailure ? 1 : 0);
+    assert.equal(fixture.calls.fail.length, options.sessionFailure ? 0 : 1);
+    assert.deepEqual(fixture.calls.diagnostics, [[options.sessionFailure ? 'response_session' : 'tts',
+      { code: 'unexpected_failure', component: 'turn', phase: 'orchestration' }]]);
+    const [{ buffer, atCall }] = fixture.calls.stt;
+    assert.deepEqual(buffer, Buffer.alloc(atCall.length));
+  }
+});
+
+test('single-response stream completes assessment without conversational progress, coach or WAV', async (t) => {
+  const fixture = streamFixture({ activity: { mode: 'single-response', aiRole: '', location: '' } });
+  const server = await createServer(t, fixture);
+  const response = await streamRequest(server.base);
+  await assertStatus(response, 201);
+  assertStream(response);
+  assert.deepEqual(await collectEvents(response), [
+    { type: 'result', result: expectedResult('Response submitted for assessment.', null) },
+  ]);
+  assert.deepEqual(fixture.calls.coach, []);
+  assert.deepEqual(fixture.calls.tts, []);
+  assert.equal(fixture.calls.complete.length, 1);
 });

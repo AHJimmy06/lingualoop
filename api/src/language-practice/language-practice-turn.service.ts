@@ -4,6 +4,7 @@ import { practiceTopicLabel } from './practice-topic-labels';
 import { getSttDiagnostic } from './fastconformer-host';
 import type { SttDiagnostic } from './fastconformer-host';
 import { LanguagePracticeTurnAdmissionError } from './language-practice-turn-store';
+import type { PracticeTranscriptEvent } from './language-practice-turn-progress';
 import type { CoachResult } from './coach-result';
 import { getCoachDiagnostic, type CoachDiagnostic } from './coach-adapter';
 import type { LanguagePracticeLevel, LanguagePracticeTopic, PracticeDifficulty } from './language-practice-session-store';
@@ -116,6 +117,7 @@ export class LanguagePracticeTurnService {
     sessionId: string,
     clientTurnId: string,
     audio: PracticeTurnAudio,
+    onTranscript?: (event: PracticeTranscriptEvent) => void,
   ): Promise<PracticeTurnResult> {
     validateUuid(ownerId);
     validateUuid(sessionId);
@@ -154,6 +156,7 @@ export class LanguagePracticeTurnService {
         if (!persisted.replay || persisted.turn.status !== 'COMPLETED' || persisted.turn.id !== admitted.id) throw new Error();
         return { turn: persisted.turn, audioWav: null };
       }
+      onTranscript?.({ type: 'transcript', clientTurnId, turnId: admitted.id, transcript });
       stage = 'coach';
       const coaching = await this.dependencies.coach.respond({
         context: {

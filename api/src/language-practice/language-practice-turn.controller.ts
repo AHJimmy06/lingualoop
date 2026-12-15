@@ -8,11 +8,13 @@ import {
   Optional,
   Post,
   Req,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { ServerResponse } from 'node:http';
 const { memoryStorage } = require('multer') as { memoryStorage: () => unknown };
 import { ConfiguredVerifiedRequestGuard } from '../auth/google-auth.providers';
 import { RoleGuard, Roles } from '../auth/role.guard';
@@ -28,7 +30,12 @@ import {
   PracticeTurnUnavailableError,
 } from './language-practice-turn.service';
 import { LANGUAGE_PRACTICE_TURN_SERVICE } from './language-practice-turn.providers';
+import { PracticeTurnProgressResponse, type PracticeTranscriptEvent, type PracticeTurnErrorCode } from './language-practice-turn-progress';
 
+const TurnAudioInterceptor = FileInterceptor('audio', {
+  storage: memoryStorage(),
+  limits: { fileSize: LANGUAGE_PRACTICE_MAX_FILE_SIZE_BYTES, files: 1, fields: 1, parts: 3, fieldNameSize: 32, fieldSize: 64 },
+});
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type VerifiedRequest = { verifiedIdentity?: { ownerId: string } };
 type UploadedAudio = { buffer: Buffer; mimetype: string };
@@ -46,15 +53,48 @@ export class LanguagePracticeTurnController {
   ) {}
 
   @Post('sessions/:sessionId/turns')
-  @UseInterceptors(FileInterceptor('audio', {
-    storage: memoryStorage(),
-    limits: { fileSize: LANGUAGE_PRACTICE_MAX_FILE_SIZE_BYTES, files: 1, fields: 1, parts: 3, fieldNameSize: 32, fieldSize: 64 },
-  }))
+  @UseInterceptors(TurnAudioInterceptor)
   async createTurn(
     @Param('sessionId') sessionId: string,
     @Body() body: Record<string, unknown>,
     @UploadedFile() file: UploadedAudio | undefined,
     @Req() request: VerifiedRequest,
+  ) {
+    try {
+      return await this.processUploadedTurn(sessionId, body, file, request);
+    } catch (error) {
+      throw turnHttpException(error);
+    }
+  }
+
+  @Post('sessions/:sessionId/turns/stream')
+  @UseInterceptors(TurnAudioInterceptor)
+  async streamTurn(
+    @Param('sessionId') sessionId: string,
+    @Body() body: Record<string, unknown>,
+    @UploadedFile() file: UploadedAudio | undefined,
+    @Req() request: VerifiedRequest,
+    @Res() response: ServerResponse,
+  ): Promise<void> {
+    const progress = new PracticeTurnProgressResponse(response);
+    try {
+      const result = await this.processUploadedTurn(sessionId, body, file, request, event => progress.send(event));
+      progress.send({ type: 'result', result });
+    } catch (error) {
+      if (progress.closed) return;
+      const exception = turnHttpException(error);
+      if (!progress.started) throw exception;
+      const code = turnErrorCode(error);
+      progress.send({ type: 'error', status: exception.getStatus(), ...(code ? { code } : {}) });
+    }
+  }
+
+  private async processUploadedTurn(
+    sessionId: string,
+    body: Record<string, unknown>,
+    file: UploadedAudio | undefined,
+    request: VerifiedRequest,
+    onTranscript?: (event: PracticeTranscriptEvent) => void,
   ) {
     try {
       const ownerId = this.ownerId(request);
@@ -73,7 +113,7 @@ export class LanguagePracticeTurnController {
       const result = await this.turnService.processTurn(ownerId, sessionId, body.clientTurnId, {
         buffer: file.buffer,
         mimeType: file.mimetype,
-      });
+      }, onTranscript);
       let session;
       try {
         session = await this.getFreshSession(ownerId, sessionId);
@@ -94,16 +134,6 @@ export class LanguagePracticeTurnController {
         audioMimeType: audioBase64 === null ? null : 'audio/wav',
         session,
       };
-    } catch (error) {
-      if (error instanceof LanguagePracticeTurnAdmissionError) {
-        if (error.reason === 'not_found') throw new HttpException('Not found.', 404);
-        throw new HttpException('Language practice turn is unavailable.', 409);
-      }
-      if (error instanceof HttpException) throw error;
-      if (error instanceof PracticeTurnUnavailableError && error.repeatResponse) {
-        throw new HttpException({ statusCode: 503, message: 'Language practice turn is unavailable.', code: 'repeat_response' }, 503);
-      }
-      throw new HttpException('Language practice turn is unavailable.', 503);
     } finally {
       if (Buffer.isBuffer(file?.buffer)) file.buffer.fill(0);
     }
@@ -122,4 +152,19 @@ export class LanguagePracticeTurnController {
     const turns = await this.turns.listCompletedTurns(ownerId, sessionId);
     return { ...session, turns };
   }
+}
+
+function turnErrorCode(error: unknown): PracticeTurnErrorCode | undefined {
+  return error instanceof PracticeTurnUnavailableError && error.repeatResponse ? 'repeat_response' : undefined;
+}
+
+function turnHttpException(error: unknown): HttpException {
+  if (error instanceof LanguagePracticeTurnAdmissionError) {
+    if (error.reason === 'not_found') return new HttpException('Not found.', 404);
+    return new HttpException('Language practice turn is unavailable.', 409);
+  }
+  if (error instanceof HttpException) return error;
+  const message = 'Language practice turn is unavailable.';
+  const code = turnErrorCode(error);
+  return new HttpException(code ? { statusCode: 503, message, code } : message, 503);
 }
