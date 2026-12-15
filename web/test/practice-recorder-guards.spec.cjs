@@ -63,7 +63,7 @@ test('Space shortcut ignores focused links, summaries, and custom interactive-ro
 
 test('component source uses audio-only capture, supported MIME selection, and no stale recording delivery', () => {
   assert.match(component, /selectSupportedAudioMimeType\(\)/);
-  assert.match(component, /getUserMedia\(\{ audio: true, video: false \}\)/);
+  assert.match(component, /getUserMedia\(\{ audio: \{ autoGainControl: \{ ideal: true \} \}, video: false \}\)/);
   assert.match(component, /operation === operationRef\.current && !disposedRef\.current/);
   assert.match(component, /useEffect\([\s\S]*?disposedRef\.current = true/);
   assert.match(guardsSource, /MAX_RECORDING_MS = 600_000/);

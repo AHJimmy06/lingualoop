@@ -22,7 +22,7 @@ export function ParameterCoverageView({ coverage, turnLinksAvailable = false }: 
             {item.status === 'unassessed' && <p className="mt-2 text-xs leading-5 text-muted-foreground">Not assessed. This is not a failed requirement.</p>}</td>
           <td className="whitespace-pre-wrap border-b px-4 py-4 leading-6">{item.explanation}</td>
           <td className="border-b px-4 py-4">{item.evidenceSequences.length > 0 ? <div className="flex flex-wrap gap-2">{item.evidenceSequences.map(sequence => turnLinksAvailable
-            ? <a key={sequence} className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary underline underline-offset-2" href={`#turn-${sequence}`}>Turn {sequence}</a>
+            ? <a key={sequence} className="app-action app-action-compact" href={`#turn-${sequence}`}>Turn {sequence}</a>
             : <span key={sequence} className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">Turn {sequence}</span>)}</div> : <span className="text-sm text-muted-foreground">No completed student turn evidence cited.</span>}</td>
         </tr>)}</tbody>
       </table>

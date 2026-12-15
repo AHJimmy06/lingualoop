@@ -20,7 +20,7 @@ export function LoginView({ status = '', logout = '' }: { status?: string; logou
     authSession.clearLocal();
     window.location.assign(`/api/auth/${provider}`);
   }
-  return <main className="relative isolate grid min-h-svh place-items-center overflow-hidden bg-[#071a2d] px-4 py-8 sm:px-8 sm:py-12">
+  return <main className="app-view-entry relative isolate grid min-h-svh place-items-center overflow-hidden bg-[#071a2d] px-4 py-8 sm:px-8 sm:py-12">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_18%_8%,rgba(25,194,188,0.28),transparent_38%),radial-gradient(ellipse_at_85%_84%,rgba(74,119,238,0.3),transparent_42%),linear-gradient(145deg,#071a2d_5%,#103957_52%,#102a4c_100%)]" />
     <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-1/3 -z-10 size-72 rounded-full border border-white/10 sm:left-[6%] sm:size-96" />
     <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 -right-16 -z-10 size-[28rem] rounded-full border border-teal-100/10" />

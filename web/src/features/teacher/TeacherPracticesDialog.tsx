@@ -94,13 +94,13 @@ export function TeacherPracticesDialog({ catalogueVersion = 0 }: { catalogueVers
   const title = selection.page === 'list' ? 'Your created practices'
     : selection.page === 'submissions' ? 'Practice submissions' : 'Saved student report';
   return <Dialog.Root open={open} onOpenChange={next => {
-    navigate({ page: 'list' });
+    if (next) navigate({ page: 'list' });
     setOpen(next);
   }}>
     <Dialog.Trigger ref={trigger} render={<Button variant="outline" />}>View created practices</Dialog.Trigger>
     <Dialog.Portal>
-      <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-      <Dialog.Popup initialFocus={heading} finalFocus={trigger} className="fixed left-1/2 top-1/2 z-50 flex max-h-[90svh] w-[calc(100%_-_2rem)] max-w-7xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
+      <Dialog.Backdrop className="app-dialog-backdrop fixed inset-0 z-40 bg-black/40" />
+      <Dialog.Popup initialFocus={heading} finalFocus={trigger} className="app-dialog-motion fixed left-1/2 top-1/2 z-50 flex max-h-[90svh] w-[calc(100%_-_2rem)] max-w-7xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border bg-card shadow-xl">
         <div className="shrink-0 border-b p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <Dialog.Title ref={heading} tabIndex={-1} className="min-w-0 text-xl font-semibold outline-none [overflow-wrap:anywhere]">{title}</Dialog.Title>

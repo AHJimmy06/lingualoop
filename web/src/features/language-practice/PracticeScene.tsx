@@ -26,11 +26,11 @@ function Participant({ name, figure, state }: { name: string; figure: 'learner' 
   return (
     <div role="group" className={`relative flex min-w-0 flex-1 flex-col justify-end ${figure === 'partner' ? 'items-start' : 'items-end'}`} data-state={state} aria-label={`${name} — ${state}`}>
       <div className="flex h-9 w-24 shrink-0 items-end justify-center pb-1 sm:h-10 sm:w-32 lg:w-[clamp(8rem,19.2svh,16rem)]">
-        {state === 'speaking' && <span aria-hidden="true" className="whitespace-nowrap rounded-2xl border border-primary/30 bg-background px-3 py-1 text-sm font-bold tracking-widest text-primary shadow-md motion-safe:animate-pulse sm:text-base">••• )))</span>}
-        {state === 'listening' && <span aria-hidden="true" className="whitespace-nowrap rounded-full border border-sky-600/30 bg-background px-3 py-1 text-[11px] font-semibold text-sky-800 shadow-sm dark:text-sky-200 sm:text-xs">◖ Listening</span>}
+        {state === 'speaking' && <span aria-hidden="true" className="whitespace-nowrap rounded-2xl border border-primary/30 bg-background px-3 py-1 text-sm font-bold tracking-widest text-primary shadow-md practice-speaking-indicator sm:text-base"><i /><i /><i /></span>}
+        {state === 'listening' && <span aria-hidden="true" className="practice-listening-indicator whitespace-nowrap rounded-full border border-sky-600/30 bg-background px-3 py-1 text-[11px] font-semibold text-sky-800 shadow-sm dark:text-sky-200 sm:text-xs">◖ Listening</span>}
       </div>
       <img
-        className={`h-24 w-24 object-contain sm:h-32 sm:w-32 lg:h-[clamp(10rem,24svh,20rem)] lg:w-[clamp(8rem,19.2svh,16rem)] object-center motion-safe:transition-transform motion-reduce:transition-none ${state === 'speaking' ? '-translate-y-1' : ''}`}
+        className={`h-24 w-24 object-contain sm:h-32 sm:w-32 lg:h-[clamp(10rem,24svh,20rem)] lg:w-[clamp(8rem,19.2svh,16rem)] object-center practice-participant-figure motion-safe:transition-transform motion-reduce:transition-none ${state === 'speaking' ? '-translate-y-1' : ''}`}
         src={`/images/scenes/${figure}-figure.svg`}
         alt=""
         aria-hidden="true"

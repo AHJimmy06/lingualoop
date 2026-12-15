@@ -171,3 +171,280 @@
     @apply font-sans;
   }
 }
+
+
+/* Practice feedback is scoped so shared form and dialog behavior stays unchanged. */
+.practice-difficulty-trigger {
+  position: relative;
+}
+
+.practice-difficulty-trigger::after {
+  position: absolute;
+  inset: -4px;
+  border: 2px solid white;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--primary);
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+}
+
+.practice-difficulty-trigger[data-popup-open]::after {
+  opacity: .95;
+}
+
+.practice-speaking-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 1.75rem;
+}
+
+.practice-speaking-indicator i {
+  width: .22rem;
+  height: .65rem;
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.practice-report-loader {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--muted-foreground);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-difficulty-trigger::after {
+    transform: scale(.91);
+    transition: opacity 200ms ease-out, transform 260ms cubic-bezier(.2,.75,.25,1);
+  }
+
+  .practice-difficulty-trigger[data-popup-open]::after {
+    transform: scale(1);
+  }
+
+  .practice-details-backdrop {
+    transition: opacity 260ms ease-out;
+  }
+
+  .practice-details-motion {
+    transition: opacity 300ms ease-out, transform 380ms cubic-bezier(.18,.67,.22,1);
+  }
+
+  .practice-details-motion:is([data-starting-style], [data-ending-style]) {
+    transform: translate(var(--practice-origin-x, 0px), var(--practice-origin-y, 12px)) scale(.3);
+    opacity: 0;
+  }
+
+  .practice-details-backdrop:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+
+
+  .practice-participant-figure {
+    transform-origin: center bottom;
+    transition: translate 220ms ease-out, transform 220ms ease-out;
+  }
+
+  [data-state='speaking'] > .practice-participant-figure {
+    animation: practice-speaking 1.2s ease-in-out infinite;
+  }
+
+  .practice-listening-indicator {
+    animation: practice-message-in 180ms ease-out both;
+  }
+
+  .practice-speaking-indicator i {
+    animation: practice-voice-wave 800ms ease-in-out infinite alternate;
+  }
+
+  .practice-speaking-indicator i:nth-child(2) { animation-delay: -400ms; }
+  .practice-speaking-indicator i:nth-child(3) { animation-delay: -650ms; }
+
+  .practice-report-loader { animation: practice-report-spin 900ms linear infinite; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-details-backdrop,
+  .practice-details-motion,
+  .practice-difficulty-menu,
+  .practice-difficulty-trigger::after {
+    transition: opacity 120ms ease-out;
+  }
+
+  :is(.practice-details-motion, .practice-details-backdrop):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+}
+
+
+@keyframes practice-message-in {
+  from { opacity: 0; transform: translateY(.75rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes practice-speaking {
+  50% { transform: rotate(-1.5deg) scale(1.025); }
+}
+
+@keyframes practice-voice-wave {
+  from { transform: scaleY(.45); }
+  to { transform: scaleY(1.2); }
+}
+
+@keyframes practice-report-spin {
+  to { transform: rotate(1turn); }
+}
+
+
+/* Platform motion does not change route mounting, focus, or layout. */
+main.authenticated-page,
+.app-view-entry {
+  animation: app-view-in 260ms ease-out;
+}
+
+.app-content-entry,
+.app-history-results {
+  animation: app-view-in 240ms ease-out;
+}
+
+.app-dialog-backdrop,
+.app-dialog-motion {
+  transition: opacity 200ms ease-out;
+}
+
+:is(.app-dialog-backdrop, .app-dialog-motion):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.app-settings-trigger[data-popup-open] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-dialog-motion {
+    transition: opacity 190ms ease-out, transform 300ms cubic-bezier(.18,.67,.22,1);
+  }
+
+  .app-dialog-motion:is([data-starting-style], [data-ending-style]) {
+    transform: translateY(.75rem) scale(.95);
+  }
+
+  .app-dialog-motion[data-ending-style] {
+    transition-duration: 150ms, 190ms;
+  }
+
+  .app-settings-gear {
+    transition: transform 230ms ease-out;
+  }
+
+  .app-settings-trigger[data-popup-open] .app-settings-gear {
+    transform: rotate(45deg);
+  }
+
+  /* Limit the stagger to the first four cards; never delay the controls. */
+  .app-history-results > li:nth-child(-n+4) {
+    animation: app-history-card-in 300ms cubic-bezier(.18,.67,.22,1) both;
+  }
+
+  .app-history-results > li:nth-child(2) { animation-delay: 30ms; }
+  .app-history-results > li:nth-child(3) { animation-delay: 60ms; }
+  .app-history-results > li:nth-child(4) { animation-delay: 90ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.authenticated-page,
+  .app-view-entry,
+  .app-content-entry,
+  .app-history-results {
+    animation-duration: 120ms;
+  }
+
+  .app-dialog-backdrop,
+  .app-dialog-motion {
+    transition-duration: 120ms;
+  }
+}
+
+@keyframes app-view-in {
+  from { opacity: .45; }
+  to { opacity: 1; }
+}
+
+@keyframes app-history-card-in {
+  from { opacity: .55; transform: translateY(.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* Standalone navigation links and actions share a visible button affordance. */
+.app-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: .4rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background-color: var(--card);
+  color: var(--foreground);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.app-action-compact {
+  min-height: 2rem;
+  padding: .25rem .6rem;
+  border-radius: .55rem;
+  font-size: .75rem;
+}
+
+.app-action:is(:hover, :focus-visible) {
+  background-color: color-mix(in oklab, var(--primary) 9%, var(--background));
+  border-color: var(--primary);
+}
+
+.app-action:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.app-action:active {
+  background-color: color-mix(in oklab, var(--primary) 20%, var(--background));
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+main.app-history-view {
+  animation: none;
+}
+
+.app-history-heading {
+  animation: app-history-arrive 340ms cubic-bezier(.18,.67,.22,1);
+}
+
+@keyframes app-history-arrive {
+  from { opacity: .25; transform: translateX(.85rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-history-heading {
+    animation: app-history-arrive-fade 190ms ease-out;
+  }
+}
+
+@keyframes app-history-arrive-fade {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}

@@ -72,7 +72,7 @@ export function PracticeReportView() {
         {canExport && <p id="report-export-hint" className="mt-1 text-xs text-muted-foreground">Choose Save as PDF in the print dialog. Audio playback is not included.</p>}
       </header>
 
-      {loading && <section className="rounded-xl border bg-card p-5 text-sm text-muted-foreground shadow-sm sm:p-7" role="status" aria-live="polite">Preparing your complete report...</section>}
+      {loading && <section className="flex items-center gap-3 rounded-xl border bg-card p-5 text-sm text-muted-foreground shadow-sm sm:p-7" role="status" aria-live="polite"><span className="practice-report-loader" aria-hidden="true" /><span>Preparing your complete report...</span></section>}
 
       {!loading && errorKind && <section className="grid gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm sm:p-7" role="alert">
         <h2 className="text-lg font-semibold">We could not load your report</h2>

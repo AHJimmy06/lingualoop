@@ -27,7 +27,7 @@ export function ReportLearningNotes({ id, title, notes, legacyNotes, emptyMessag
         <tbody>{notes.map((note, index) => <tr className="align-top even:bg-muted/30" key={index}>
           <td lang="en" className="whitespace-pre-wrap border-b px-3 py-4 leading-6">{note.textEn}</td>
           <td className="border-b px-3 py-4 leading-6">{note.evidenceSequences.length ? <ul className="grid gap-1">{note.evidenceSequences.map(sequence => <li key={sequence}>{turnLinksAvailable
-            ? <a className="text-primary underline underline-offset-2" href={`#turn-${sequence}`}>Turn {sequence}</a> : `Turn ${sequence}`}</li>)}</ul>
+            ? <a className="app-action app-action-compact" href={`#turn-${sequence}`}>Turn {sequence}</a> : `Turn ${sequence}`}</li>)}</ul>
             : <span className="text-muted-foreground">Session-wide</span>}</td>
 
         </tr>)}</tbody>

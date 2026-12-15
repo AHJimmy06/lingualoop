@@ -49,9 +49,10 @@ test('report route stays loading until complete and retries failures without exp
   assert.equal(requests.length, 1);
   assert.equal(nodes(tree).some(n => n.type === 'CompleteReport'), false);
   assert.equal(nodes(tree).some(n => n.props?.role === 'status'), true);
+  assert.ok(nodes(tree).some(n => n.props?.className === 'practice-report-loader' && n.props['aria-hidden'] === 'true'));
   requests[0].reject(new ClientError('unavailable')); await flush(); tree = render();
-  assert.equal(nodes(tree).some(n => n.type === 'CompleteReport'), false, 'partial report must not be shown after support failure');
   assert.equal(exportButton(tree), undefined);
+  assert.equal(nodes(tree).some(n => n.type === 'CompleteReport'), false, 'partial report must not be shown after support failure');
   const retry = nodes(tree).find(n => n.type === 'button' && n.props.children === 'Try again');
   assert.ok(retry);
   retry.props.onClick(); render(); tree = render();

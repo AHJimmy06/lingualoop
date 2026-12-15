@@ -254,7 +254,7 @@ test('response audio attempts autoplay, exposes fallback replay, and revokes URL
 
 test('recorder is remounted per session and stale recorded callbacks cannot submit', () => {
   const view = fs.readFileSync(viewPath, 'utf8');
-  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === \'number\' ? firstSpeakIntent : undefined} />}'));
+  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} showRecordingProgress={singleResponse} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === \'number\' ? firstSpeakIntent : undefined} />}'));
   assert.equal((view.match(/<PracticeRecorder\b/g) || []).length, 1);
   const callback = view.match(/const onRecorded = \(blob: Blob\) => \{([\s\S]*?)\n  \};/);
   assert.ok(callback, 'onRecorded callback should exist');
@@ -390,7 +390,7 @@ test('refresh and finish are icon actions in the recorder row with accessible to
   }
   const recorderSource = fs.readFileSync(path.join(__dirname, '../src/features/language-practice/PracticeRecorder.tsx'), 'utf8');
   assert.match(recorderSource, /flex w-full items-center justify-center gap-2/);
-  assert.match(recorderSource, /<\/Button>[\s\S]*?<\/div>\s*\{actions\}/);
+  assert.match(recorderSource, /<\/Button>[\s\S]*?<\/div>\s*\{showRecordingProgress \? [^\n]+ : actions\}/);
 });
 
 test('desktop panels share a viewport-based height while mobile remains vertically stacked', () => {
@@ -408,7 +408,14 @@ test('independent mode labels a manual single response without a conversation co
   assert.equal(all.find(node => node.type === 'h1').props.children, 'Your independent response');
   assert.equal(all.filter(node => node.props.role === 'timer').length, 0);
   assert.ok(all.some(node => node.type === 'strong' && node.props.children === 'Recording safety limit'));
-  assert.ok(all.some(node => node.type === 'h2' && node.props.children === 'Your submitted response'));
+  const goal = all.find(node => node.props['aria-labelledby'] === 'response-goal-title');
+  const image = all.find(node => node.type === 'SessionPracticeImage');
+  const response = all.find(node => node.props['aria-label'] === 'Your response');
+  assert.ok(goal && image && response);
+  assert.ok(all.indexOf(goal) < all.indexOf(image) && all.indexOf(image) < all.indexOf(response));
+  assert.ok(!all.some(node => node.props['aria-label'] === 'Conversation history'));
+  assert.equal(all.find(node => node.type === 'PracticeRecorder').props.showRecordingProgress, true);
+  assert.ok(!nodes(response).some(node => node.type === 'details'));
   assert.ok(all.some(node => node.type === 'li' && node.props.children === 'Explain what the friends might enjoy.'));
 });
 
@@ -422,6 +429,33 @@ test('student live sessions do not render teacher-only role or setting in either
   }
 });
 
+
+test('conversation goals show above history with three on desktop and an expandable list on mobile', () => {
+  const parameters = ['Order a drink.', 'Ask the price.', 'Say it is to go.', 'Thank the barista.'].map((requirement, index) => ({ id: String(index), requirement }));
+  const all = nodes(renderLiveSession({ ...session, parameters }).render());
+  const goals = all.find(n => n.props['aria-labelledby'] === 'activity-goals-title');
+  assert.ok(goals);
+  assert.ok(all.indexOf(goals) < all.findIndex(n => n.props['aria-label'] === 'Conversation history'));
+  const desktop = nodes(goals).find(n => n.props['data-goals'] === 'desktop');
+  const mobile = nodes(goals).find(n => n.props['data-goals'] === 'mobile');
+  assert.match(desktop.props.className, /\bhidden\b.*\bmd:flex\b/);
+  assert.match(mobile.props.className, /\bmd:hidden\b/);
+  assert.deepEqual(nodes(desktop).filter(n => n.type === 'li').map(n => n.props.children), parameters.slice(0, 3).map(p => p.requirement));
+  assert.equal(nodes(mobile).find(n => n.type === 'p').props.children, parameters[0].requirement);
+  const details = nodes(mobile).find(n => n.type === 'details');
+  assert.equal(details.props.open, undefined);
+  assert.deepEqual(nodes(details).filter(n => n.type === 'li').map(n => n.props.children), parameters.slice(1).map(p => p.requirement));
+});
+
+test('a single conversation goal needs no expander and empty or independent practice stays unchanged', () => {
+  const parameter = { id: 'goal', requirement: 'Give one reason.' };
+  const findGoals = values => nodes(renderLiveSession({ ...session, ...values }).render()).find(n => n.props['aria-labelledby'] === 'activity-goals-title');
+  const goals = findGoals({ parameters: [parameter] });
+  assert.ok(goals);
+  assert.ok(!nodes(goals).some(n => n.type === 'details'));
+  assert.equal(findGoals({ parameters: [] }), undefined);
+  assert.equal(findGoals({ activity: { mode: 'single-response' }, parameters: [parameter] }), undefined);
+});
 
 test('requirements open from a right-aligned icon in the conversation header instead of a permanent context block', () => {
   const custom = { ...session, activity: { mode: 'conversation', aiRole: 'Private role', location: 'Private setting' }, conversationTheme: 'A walk in the park', parameters: [{ id: 'goal', requirement: 'Give one reason.' }] };

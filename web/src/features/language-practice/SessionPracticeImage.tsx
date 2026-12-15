@@ -36,7 +36,7 @@ export function SessionPracticeImage({ sessionId, topic, learnerState, partnerSt
       <p className="mt-2 text-sm text-muted-foreground">Select the image to open it at full size.</p>
     </> : current.status === 'error' ? <div role="alert">
       <p>The activity image could not be loaded. No substitute image is shown.</p>
-      <button type="button" className="mt-2 underline" onClick={() => setAttempt(value => value + 1)}>Retry image</button>
+      <button type="button" className="app-action mt-2" onClick={() => setAttempt(value => value + 1)}>Retry image</button>
     </div> : <p role="status">Loading activity image…</p>}
   </section>;
 }

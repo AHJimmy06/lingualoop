@@ -23,7 +23,7 @@ test('student browse uses viewport width, intentional gutters and at most two de
   assert.match(setup, /<main className="authenticated-page \[overflow-wrap:anywhere\]"/);
   assert.match(setup, /grid-cols-1 gap-4 lg:grid-cols-2/);
   assert.doesNotMatch(setup, /auto-fill|auto-fit|sm:grid-cols-2/);
-  assert.match(setup, /aria-label="All available practices">[\s\S]*<DefaultTopicTiles[\s\S]*<PracticeCatalogue/);
+  assert.match(setup, /aria-labelledby="base-practice-title">[\s\S]*<DefaultTopicTiles[\s\S]*aria-labelledby="teacher-practice-title">[\s\S]*<PracticeCatalogue/);
   assert.doesNotMatch(source('language-practice/PracticeCatalogue.tsx'), /Teacher-created practices|mt-8 border-t/);
   assert.match(setup, /flex flex-wrap items-center gap-2/);
   assert.match(setup, /sm:min-h-52/);
@@ -33,10 +33,12 @@ test('student browse uses viewport width, intentional gutters and at most two de
 test('teacher creation stays readable beside a draft preview, with saved catalogue only in a dialog', () => {
   const view = source('teacher/TeacherPracticesView.tsx');
   assert.match(view, /<main className="authenticated-page \[overflow-wrap:anywhere\]"/);
-  assert.match(view, /xl:grid-cols-\[minmax\(0,42rem\)_minmax\(0,1fr\)\]/);
-  assert.match(view, /<form className="grid w-full min-w-0 max-w-3xl/);
-  assert.match(view, /sm:grid-cols-2/);
-  assert.match(view, /<PracticeCardPreview/);
+  assert.match(view, /min-\[52rem\]:grid-cols-\[minmax\(0,1.55fr\)_minmax\(0,1fr\)\]/);
+  assert.match(view, /<form [^>]*className="min-w-0 rounded-2xl border/);
+  assert.match(view, /<aside className="sticky[^"]*hidden[^"]*min-\[52rem\]:block"/);
+  assert.match(view, /min-\[52rem\]:hidden[^\n]+aria-controls="practice-preview-dialog"/);
+  assert.match(view, /<dialog id="practice-preview-dialog"/);
+  assert.equal((view.match(/<PracticeCardPreview/g) || []).length, 1);
   const dialog = source('teacher/TeacherPracticesDialog.tsx');
   assert.match(dialog, /grid-cols-\[repeat\(auto-fit,minmax\(min\(100%,20rem\),1fr\)\)\]/);
 });
@@ -61,7 +63,7 @@ test('teacher detail text can shrink inside nested grids and wrap unbroken valid
 
 test('student card text uses a shrinkable grid and explicit wrapping title, not clipped anonymous flex text', () => {
   const view = source('language-practice/PracticeCatalogue.tsx');
-  assert.match(view, /<Dialog\.Trigger disabled=\{disabled\} className="group block min-w-0 w-full overflow-hidden whitespace-normal/);
+  assert.match(view, /<Dialog\.Trigger ref=\{triggerRef\} disabled=\{disabled\} className="group block min-w-0 w-full overflow-hidden whitespace-normal/);
   assert.match(view, /<span className="grid min-w-0 grid-cols-1[^"\n]*\[overflow-wrap:anywhere\]/);
   assert.match(view, /<span className="min-w-0 flex-1">\{practice.title\}<\/span><span className="text-xs font-medium text-primary">View details/);
   assert.doesNotMatch(view, /truncate|line-clamp/);
@@ -91,7 +93,7 @@ test('practice card opens a details modal with requirements and start action', (
   const view = source('language-practice/PracticeCatalogue.tsx');
   const cards = view.slice(view.indexOf('function ChallengeCard'), view.indexOf('export function PracticeCatalogue'));
   assert.match(cards, /<Dialog\.Root open=\{open\} onOpenChange=/);
-  assert.match(cards, /<Dialog\.Popup className=/);
+  assert.match(cards, /<Dialog\.Popup style=\{detailsOrigin\} className=/);
   assert.match(cards, /<PracticeDetails practice=\{practice\} \/>/);
   assert.match(cards, /'Start practice'/);
   const detail = view.slice(view.indexOf('export function CustomPracticeView'));
@@ -102,4 +104,66 @@ test('practice card opens a details modal with requirements and start action', (
   assert.match(detail, /disabled=\{starting\} onClick=\{\(\) => void start\(\)\}/);
   assert.match(detail, /generation === startGeneration.current/);
   assert.doesNotMatch(view.slice(0, view.indexOf('export function CustomPracticeView')), /authenticated-page|\[&_ol\]:max-w-prose/);
+});
+
+
+test('route entry motion is present for authenticated pages and sign-in', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../src/index.css'), 'utf8');
+  assert.match(css, /main\.authenticated-page,\s*\.app-view-entry\s*\{\s*animation: app-view-in/);
+  assert.match(source('auth/LoginView.tsx'), /<main className="app-view-entry /);
+});
+
+test('settings and other unanchored dialogs opt into shared entrance and exit motion', () => {
+  for (const name of ['language-practice/PracticeSettingsDialog.tsx', 'language-practice/ReportSpanishExplanation.tsx', 'language-practice/LivePracticeView.tsx', 'teacher/TeacherPracticesDialog.tsx']) {
+    const view = source(name);
+    assert.match(view, /<Dialog\.Backdrop[^>]*app-dialog-backdrop/, name);
+    assert.match(view, /<Dialog\.Popup[^>]*app-dialog-motion/, name);
+  }
+  assert.match(source('language-practice/PracticeSettingsDialog.tsx'), /Dialog\.Trigger[^>]*app-settings-trigger/);
+});
+
+test('history shows loading feedback and reveals newly loaded results', () => {
+  const history = source('language-practice/PracticeHistoryView.tsx');
+  assert.match(history, /role="status"[^>]*>\s*<span className="practice-report-loader" aria-hidden="true"/);
+  assert.match(history, /page\.sessions\.length === 0[\s\S]*app-history-results[\s\S]*<li key=\{item\.id\}/);
+});
+
+
+test('My history and its return link provide press feedback and a distinct arrival', () => {
+  const setup = source('language-practice/LanguagePracticeSetupView.tsx');
+  const history = source('language-practice/PracticeHistoryView.tsx');
+  const css = fs.readFileSync(path.join(__dirname, '../src/index.css'), 'utf8');
+  assert.match(setup, /<Link className="app-history-link [^"]+" to="\/language-practice\/history">My history/);
+  assert.match(history, /<Link className="app-history-link [^"]+" to="\/language-practice">Back to practices/);
+  assert.match(history, /className="app-history-heading"/);
+  assert.match(css, /\.app-action:active\s*\{/);
+  assert.match(css, /\.app-history-heading\s*\{\s*animation: app-history-arrive/);
+});
+
+
+test('standalone navigation and retry actions are styled as buttons without changing their semantics', () => {
+  for (const [view, labels] of [
+    ['language-practice/PracticeHistoryView.tsx', ['Back to practices']],
+    ['language-practice/LivePracticeView.tsx', ['Return to setup']],
+    ['language-practice/PracticeCatalogue.tsx', ['Return to catalogue']],
+    ['language-practice/SessionPracticeImage.tsx', ['Retry image']],
+    ['teacher/TeacherResultsView.tsx', ['View report', 'Back to challenge results']],
+  ]) {
+    const lines = source(view).split('\n');
+    for (const label of labels) {
+      const actions = lines.filter(line => line.includes(label) && /<(?:Link|button)\b/.test(line));
+      assert.ok(actions.length, `${view}: ${label}`);
+      for (const line of actions) {
+        assert.match(line, /className="[^"]*app-action\b/);
+        assert.doesNotMatch(line, /\bunderline\b/);
+      }
+    }
+  }
+});
+
+test('turn references retain their fragment href and use compact button styling', () => {
+  for (const view of ['PracticeReportContent', 'ReportLearningNotes', 'ParameterCoverageView']) {
+    const content = source(`language-practice/${view}.tsx`);
+    assert.match(content, /<a[^>]*className="app-action app-action-compact" href=\{`#turn-/);
+  }
 });

@@ -42,7 +42,7 @@ test('recorder exposes starting and recording state without changing guarded sho
 test('recorder source preserves guarded Space behavior and cancels stale captures without upload', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/features/language-practice/PracticeRecorder.tsx'), 'utf8');
   assert.match(source, /isRecorderShortcut\(event, disabled\)/);
-  assert.match(source, /getUserMedia\(\{ audio: true, video: false \}\)/);
+  assert.match(source, /getUserMedia\(\{ audio: \{ autoGainControl: \{ ideal: true \} \}, video: false \}\)/);
   assert.match(source, /operation !== operationRef\.current/);
   assert.match(source, /onRecordedRef\.current\(blob\)/);
   assert.doesNotMatch(source, /fetch\(|XMLHttpRequest/);

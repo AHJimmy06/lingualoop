@@ -113,9 +113,10 @@ for (const [learnerState, partnerState, expectedStates] of [
       const speaking = figure.props['data-state'] === 'speaking';
       const indicator = figure.props.children[0].props.children.filter(Boolean)[0];
       assert.equal(indicator.props['aria-hidden'], 'true');
-      assert.equal(indicator.props.children, speaking ? '••• )))' : '◖ Listening');
+      if (speaking) assert.deepEqual(indicator.props.children.map(bar => bar.type), ['i', 'i', 'i']);
+      else assert.equal(indicator.props.children, '◖ Listening');
       if (speaking) {
-        assert.match(indicator.props.className, /motion-safe:animate-pulse/);
+        assert.match(indicator.props.className, /practice-speaking-indicator/);
         assert.match(figureImage(figure).props.className, /-translate-y-1/);
       } else {
         assert.doesNotMatch(indicator.props.className, /animate-pulse/);

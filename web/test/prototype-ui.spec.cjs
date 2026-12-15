@@ -370,10 +370,16 @@ test('opening and closing saved browser preserves draft fields and preview witho
   try {
     let tree = h.render();
     find(tree, node => node.type === 'input' && node.props.maxLength === 120).props.onChange({ target: { value: 'Unsaved theme' } });
-    find(tree, node => node.type === 'textarea' && !node.props.placeholder).props.onChange({ target: { value: 'Unsaved requirement' } });
-    nodes(tree).filter(node => node.type === 'select' && !['conversation', 'single-response'].includes(node.props.value))[0].props.onChange({ target: { value: 'C1' } });
+    const advance = tree => find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+    const panel = tree => find(tree, node => node.type === 'section' && node.props.hidden === false);
+    advance(h.render());
     tree = h.render();
-    nodes(tree).filter(node => node.type === 'select' && !['conversation', 'single-response'].includes(node.props.value))[1].props.onChange({ target: { value: '15' } });
+    find(panel(tree), node => node.type === 'select' && node.props.value === 'A1').props.onChange({ target: { value: 'C1' } });
+    tree = h.render();
+    find(panel(tree), node => node.type === 'select' && node.props.value === 5).props.onChange({ target: { value: '15' } });
+    advance(h.render());
+    tree = h.render();
+    find(panel(tree), node => node.type === 'textarea' && node.props.maxLength === 500).props.onChange({ target: { value: 'Unsaved requirement' } });
     tree = h.render();
     const { onImageError: _before, ...draft } = find(tree, node => node.type === PracticeCardPreview).props;
     const browserProps = find(tree, node => node.type === TeacherPracticesDialog).props;

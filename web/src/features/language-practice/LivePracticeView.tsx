@@ -329,9 +329,34 @@ export function LivePracticeView() {
       <Button type="button" size="icon" className="size-12 rounded-xl" aria-label={session?.turns.length === 0 ? 'Exit practice' : 'Finish practice'} aria-describedby="finish-practice-help" disabled={!active || turnController.pending !== null || submitting || finishing || recorderBusy} onClick={() => void finishPractice()}>
         {session?.turns.length === 0 ? <LogOut className="size-5" aria-hidden="true" /> : <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V3M5 3h14l-3 5 3 5H5" /></svg>}
       </Button>
-      <span id="finish-practice-help" role="tooltip" className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-lg bg-slate-950 px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus-within:block">{finishing ? 'Leaving practice...' : session?.turns.length === 0 ? 'Exit practice � discard without a report' : 'Finish practice'}</span>
+      <span id="finish-practice-help" role="tooltip" className="pointer-events-none absolute right-0 bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-lg bg-slate-950 px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus-within:block">{finishing ? 'Leaving practice...' : session?.turns.length === 0 ? 'Exit practice � discard without a report' : 'Finish practice'}</span>
     </div>
   </>;
+
+  const activityImage = session && <SessionPracticeImage
+      key={sessionId}
+      sessionId={sessionId}
+      topic={session.topic}
+      learnerState={learnerSpeaking ? 'speaking' : partnerSpeaking ? 'listening' : 'idle'}
+      partnerState={partnerSpeaking ? 'speaking' : learnerSpeaking ? 'listening' : 'idle'}
+    />;
+
+  const voiceControls = (
+    <section className={singleResponse ? "grid min-w-0 gap-3 rounded-2xl border bg-card/90 p-4 shadow-sm" : "mt-4 grid min-w-0 shrink-0 justify-items-center gap-3 border-t pt-4 pb-1"} aria-label={singleResponse ? "Your response" : "Voice turn controls"}>
+      {singleResponse && turnController.pending && <h2 className="text-base font-semibold">Your response</h2>}
+      {!turnController.pending && !active && <p className="max-w-md text-center text-sm leading-6 text-muted-foreground">This session has expired. You can no longer record a new turn.</p>}
+      {!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} showRecordingProgress={singleResponse} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === 'number' ? firstSpeakIntent : undefined} />}
+      {turnController.pending && <div className="flex w-full items-center justify-center gap-2"><Button type="button" variant="outline" disabled={submitting} onClick={() => void checkSameTurn(false)}>
+        {submitting ? (singleResponse ? 'Submitting…' : 'Checking…') : (singleResponse ? 'Check submission' : 'Check for response')}
+      </Button>{sessionActions}</div>}
+      {error && <p className="text-center text-sm text-destructive" role="alert">{error}</p>}
+      {turnStatus && !turnController.pending && <p className="max-w-lg text-center text-sm text-muted-foreground" role="status">{turnStatus}</p>}
+      {audioUrl && <>
+        <audio ref={audioElement} src={audioUrl} preload="none" hidden />
+        {playbackError && <p className="text-center text-sm text-muted-foreground" role="status">{playbackError}</p>}
+      </>}
+    </section>
+  );
 
   return (
     <main className="authenticated-page live-practice-page min-h-svh [overflow-wrap:anywhere] md:flex md:flex-col" aria-labelledby="session-title">
@@ -352,7 +377,7 @@ export function LivePracticeView() {
       {!loading && !session && <section className="grid gap-3 rounded-xl border p-5" role="alert">
         <h2 className="text-lg font-semibold">Practice session unavailable</h2>
         <p className="text-sm text-muted-foreground">{error || 'This practice session could not be loaded.'}</p>
-        <Link className="w-fit text-sm font-medium text-primary underline underline-offset-4" to="/language-practice">Return to setup</Link>
+        <Link className="app-action w-fit" to="/language-practice">Return to setup</Link>
       </section>}
       {session && <>
         <section className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Session details">
@@ -362,20 +387,30 @@ export function LivePracticeView() {
           <p><strong>Task difficulty</strong> <span className="text-muted-foreground">{difficultyLabel(session.difficulty)}</span></p>
         </section>
 
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:flex-1 md:content-center md:items-stretch md:gap-x-6">
+        {singleResponse ? <div className="w-full max-w-6xl self-center space-y-4">
+          <div className="overflow-hidden rounded-2xl border bg-card [&>section]:mb-0 [&>section]:rounded-none [&>section]:border-0">
+            <section className="border-b bg-muted px-4 py-4 sm:px-6" aria-labelledby="response-goal-title">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Activity goal</p>
+              <h2 id="response-goal-title" className="mt-1 text-xl font-semibold tracking-tight">{session.conversationTheme || topicLabels[session.topic] || session.topic}</h2>
+              {!!session.parameters?.length && <ul className={`mt-2 max-w-prose space-y-1 text-sm leading-relaxed ${session.parameters.length > 1 ? 'list-disc pl-5' : ''}`}>
+                {session.parameters.map(parameter => <li key={parameter.id}>{parameter.requirement}</li>)}
+              </ul>}
+            </section>
+            {activityImage}
+          </div>
+          {voiceControls}
+          {!!session.turns.length && <details className="rounded-2xl border bg-card px-4 py-2 text-sm">
+            <summary className="cursor-pointer py-2 font-semibold text-primary">View submitted response</summary>
+            <p className="pb-2">{session.turns[session.turns.length - 1].transcript || 'No transcript was saved for this response.'}</p>
+          </details>}
+        </div> : <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:flex-1 md:content-center md:items-stretch md:gap-x-6">
         <div className="min-w-0 [&>section]:mb-0 md:h-[var(--live-panel-height)] md:[&>section]:h-full md:[&>section>div]:h-full md:[&>section>div]:min-h-0">
-        <SessionPracticeImage
-          key={sessionId}
-          sessionId={sessionId}
-          topic={session.topic}
-          learnerState={learnerSpeaking ? 'speaking' : partnerSpeaking ? 'listening' : 'idle'}
-          partnerState={partnerSpeaking ? 'speaking' : learnerSpeaking ? 'listening' : 'idle'}
-        />
+          {activityImage}
         </div>
 
         <section aria-labelledby="conversation-title" className="flex h-[clamp(18rem,45svh,32rem)] min-h-0 min-w-0 flex-col rounded-2xl border bg-card/90 p-4 shadow-sm md:h-[var(--live-panel-height)] md:col-start-2 md:row-start-1">
           <div className="mb-4 flex shrink-0 items-center gap-2">
-            <h2 id="conversation-title" className="text-lg font-semibold">{singleResponse ? 'Your submitted response' : 'Conversation so far'}</h2>
+            <h2 id="conversation-title" className="text-lg font-semibold">Conversation so far</h2>
             <div className="group relative">
               <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full text-muted-foreground" aria-label="About conversation history" aria-describedby="conversation-help">
                 <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></svg>
@@ -391,8 +426,8 @@ export function LivePracticeView() {
                   <span id="requirements-tooltip" role="tooltip" className="pointer-events-none absolute right-0 top-full z-20 mt-2 hidden whitespace-nowrap rounded-lg bg-slate-950 px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus-within:block">Requirements</span>
                 </span>
                 <Dialog.Portal>
-                  <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-                  <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 max-h-[90svh] w-[calc(100%_-_2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl sm:p-6">
+                  <Dialog.Backdrop className="app-dialog-backdrop fixed inset-0 z-40 bg-black/40" />
+                  <Dialog.Popup className="app-dialog-motion fixed left-1/2 top-1/2 z-50 max-h-[90svh] w-[calc(100%_-_2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl sm:p-6">
                     <div className="flex items-start justify-between gap-3">
                       <Dialog.Title className="text-xl font-semibold">Activity instructions</Dialog.Title>
                       <Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} aria-label="Close activity instructions"><X className="size-4" aria-hidden="true" /></Dialog.Close>
@@ -401,12 +436,30 @@ export function LivePracticeView() {
                     <h3 className="mt-5 font-semibold">{session.conversationTheme || topicLabels[session.topic] || session.topic}</h3>
                     {session.parameters?.length ? <ul className="mt-3 list-disc space-y-3 pl-5 text-sm leading-6 [overflow-wrap:anywhere]">{session.parameters.map(p => <li key={p.id}>{p.requirement}</li>)}</ul>
                       : <p className="mt-3 text-sm text-muted-foreground">No teacher-defined requirements were provided for this activity.</p>}
-                    {singleResponse && <p className="mt-5 rounded-lg bg-muted p-3 text-sm leading-6">Single independent response: record your answer and stop manually to submit it. You will then go directly to your report, without a coach reply. Pauses do not submit your answer.</p>}
                   </Dialog.Popup>
                 </Dialog.Portal>
               </Dialog.Root>
             </div>
           </div>
+          {!!session.parameters?.length && (
+            <section aria-labelledby="activity-goals-title" tabIndex={0} className="mb-3 max-h-36 shrink-0 overflow-y-auto rounded-xl border bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
+              <h3 id="activity-goals-title" className="font-semibold">Activity goals</h3>
+              <ul className="mt-1 hidden list-disc flex-wrap gap-x-7 gap-y-1 pl-4 md:flex" data-goals="desktop">
+                {session.parameters.slice(0, 3).map(parameter => <li key={parameter.id}>{parameter.requirement}</li>)}
+              </ul>
+              <div className="mt-1 md:hidden" data-goals="mobile">
+                <p>{session.parameters[0].requirement}</p>
+                {session.parameters.length > 1 && (
+                  <details className="mt-1">
+                    <summary className="w-fit cursor-pointer py-2 font-medium text-primary">See {session.parameters.length - 1} more {session.parameters.length === 2 ? 'goal' : 'goals'}</summary>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {session.parameters.slice(1).map(parameter => <li key={parameter.id}>{parameter.requirement}</li>)}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            </section>
+          )}
           <ol ref={conversationHistoryRef} tabIndex={0} aria-label="Conversation history" className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain pr-2">
               {session.turns.map((turn, index) => <li key={turn.sequence} className="min-w-0 motion-safe:data-[practice-message-entry=true]:animate-in motion-safe:data-[practice-message-entry=true]:fade-in motion-safe:data-[practice-message-entry=true]:slide-in-from-bottom-2 motion-safe:data-[practice-message-entry=true]:duration-300" data-practice-message-entry={messageEntry?.sessionId === sessionId && messageEntry.sequence === turn.sequence ? true : undefined}>
                 <p className="mb-3 text-xs font-medium text-muted-foreground">Turn {turn.sequence}</p>
@@ -437,21 +490,9 @@ export function LivePracticeView() {
                 </MessageGroup>
               </li>}
             </ol>
-        <section className="mt-4 grid min-w-0 shrink-0 justify-items-center gap-3 border-t pt-4 pb-1" aria-label="Voice turn controls">
-          {!turnController.pending && !active && <p className="max-w-md text-center text-sm leading-6 text-muted-foreground">This session has expired. You can no longer record a new turn.</p>}
-          {!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === 'number' ? firstSpeakIntent : undefined} />}
-          {turnController.pending && <div className="flex w-full items-center justify-center gap-2"><Button type="button" variant="outline" disabled={submitting} onClick={() => void checkSameTurn(false)}>
-            {submitting ? 'Checking…' : 'Check for response'}
-          </Button>{sessionActions}</div>}
-          {error && <p className="text-center text-sm text-destructive" role="alert">{error}</p>}
-          {turnStatus && !turnController.pending && <p className="max-w-lg text-center text-sm text-muted-foreground" role="status">{turnStatus}</p>}
-          {audioUrl && <>
-            <audio ref={audioElement} src={audioUrl} preload="none" hidden />
-            {playbackError && <p className="text-center text-sm text-muted-foreground" role="status">{playbackError}</p>}
-          </>}
+          {voiceControls}
         </section>
-        </section>
-        </div>
+        </div>}
       </>}
     </main>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { practiceDialogOrigin } from './practice-dialog-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Dialog } from '@base-ui/react/dialog';
 import { authSession } from '../../auth-session';
@@ -35,6 +36,8 @@ function ChallengeCard({ practice, disabled = false, claimStart }: {
 }) {
   const navigate = useNavigate();
   const client = useMemo(() => new LanguagePracticeClient(authSession), []);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [detailsOrigin, setDetailsOrigin] = useState<ReturnType<typeof practiceDialogOrigin>>();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -64,8 +67,8 @@ function ChallengeCard({ practice, disabled = false, claimStart }: {
       if (mounted.current) setBusy(false);
     }
   }
-  return <Dialog.Root open={open} onOpenChange={next => { if (!pending.current) { setOpen(next); setError(''); } }}>
-    <Dialog.Trigger disabled={disabled} className="group block min-w-0 w-full overflow-hidden whitespace-normal rounded-xl border bg-card text-left outline-none transition-shadow motion-reduce:transition-none hover:border-primary/50 hover:shadow-md focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/50">
+  return <Dialog.Root open={open} onOpenChange={next => { if (!pending.current) { if (next) setDetailsOrigin(practiceDialogOrigin(triggerRef.current)); setOpen(next); setError(''); } }}>
+    <Dialog.Trigger ref={triggerRef} disabled={disabled} className="group block min-w-0 w-full overflow-hidden whitespace-normal rounded-xl border bg-card text-left outline-none transition-shadow motion-reduce:transition-none hover:border-primary/50 hover:shadow-md focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring/50">
       <PracticeImage practice={practice} className="h-32 w-full object-cover sm:h-40" />
       <span className="grid min-w-0 grid-cols-1 gap-2 p-3 [overflow-wrap:anywhere] sm:p-4">
         <span className="flex min-w-0 items-start justify-between gap-2 font-semibold"><span className="min-w-0 flex-1">{practice.title}</span><span className="text-xs font-medium text-primary">View details</span></span>
@@ -80,7 +83,7 @@ function ChallengeCard({ practice, disabled = false, claimStart }: {
         </span>
       </span>
     </Dialog.Trigger>
-    <Dialog.Portal><Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" /><Dialog.Popup className="fixed left-1/2 top-1/2 z-50 max-h-[90svh] w-[calc(100%_-_2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl sm:p-6">
+    <Dialog.Portal><Dialog.Backdrop className="practice-details-backdrop fixed inset-0 z-40 bg-black/40" /><Dialog.Popup style={detailsOrigin} className="practice-details-motion fixed left-1/2 top-1/2 z-50 max-h-[90svh] w-[calc(100%_-_2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl sm:p-6">
       <div className="flex items-start justify-between gap-3"><div><Dialog.Title className="text-xl font-semibold">Practice details</Dialog.Title><Dialog.Description className="mt-1 text-sm text-muted-foreground">Review the fixed settings and conversation requirements before starting.</Dialog.Description></div><Dialog.Close disabled={busy} render={<Button size="icon" variant="ghost" />} aria-label="Close practice details"><X className="size-4" aria-hidden="true" /></Dialog.Close></div>
       <PracticeDetails practice={practice} />
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
@@ -154,6 +157,6 @@ export function CustomPracticeView() {
       {practice.activity?.mode !== 'single-response' && <p className="mt-3 text-sm text-muted-foreground">Your timer starts when you choose Start speaking.</p>}
       <Button className="mt-4" disabled={starting} onClick={() => void start()}>{starting ? 'Starting practice…' : practice.activity?.mode === 'single-response' ? 'Start teacher practice' : 'Start speaking'}</Button>
     </>}
-    <nav className="mt-6"><Link className="text-sm text-primary underline" to="/language-practice">Return to catalogue and default practice</Link></nav>
+    <nav className="mt-6"><Link className="app-action" to="/language-practice">Return to catalogue and default practice</Link></nav>
   </main>;
 }

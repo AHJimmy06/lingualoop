@@ -11,28 +11,30 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const fs = require('node:fs');
+const { Select } = require('@base-ui/react/select');
 const { DefaultTopicTiles } = require('../src/features/language-practice/LanguagePracticeSetupView.tsx');
 const { PracticeDetails } = require('../src/features/language-practice/PracticeCatalogue.tsx');
 const options = { topics: ['travel', 'work', 'studies', 'everyday-conversation'].map(code => ({ code, label: code })), levels: ['A1'], durationsMinutes: [5] };
-test('tile events pass both topic and difficulty, disabled tiles and all alternate selections remain coherent', () => {
-  for (const level of ['A1', 'C2']) for (const topic of options.topics) for (const difficulty of ['easy', 'medium', 'hard']) {
-    let selected;
-    const props = { options, topic: topic.code, difficulty, level, onSelect: (...value) => { selected = value; } };
-    const tree = DefaultTopicTiles(props);
-    const buttons = tree.props.children.flat();
-    assert.equal(buttons.length, 12);
-    assert.equal(new Set(buttons.map(button => button.key)).size, 12);
-    assert.equal(buttons.filter(button => button.props['aria-pressed']).length, 1);
-    for (const button of buttons) {
-      button.props.onClick();
-      const next = DefaultTopicTiles({ ...props, topic: selected[0], difficulty: selected[1] });
-      assert.equal(next.props.children.flat().filter(item => item.props['aria-pressed']).length, 1);
-      assert.ok(['easy', 'medium', 'hard'].includes(selected[1]));
-    }
-    const html = renderToStaticMarkup(React.createElement(DefaultTopicTiles, { ...props, disabled: true }));
-    assert.equal((html.match(/disabled=""/g) || []).length, 12);
-    for (const label of ['Easy', 'Medium', 'Hard', level]) assert.ok(html.includes(label));
-  }
+test('each topic can change its draft difficulty without opening details', () => {
+  const drafted = [], opened = [];
+  const props = { options, difficulty: 'medium', drafts: { work: 'hard' }, onDraftChange: (...args) => drafted.push(args), onSelect: (...args) => opened.push(args) };
+  const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : React.isValidElement(tree) ? [tree, ...nodes(tree.props.children)] : [];
+  const all = nodes(DefaultTopicTiles(props));
+  const selects = all.filter(node => node.type === Select.Root);
+  const buttons = all.filter(node => node.type === 'button');
+  assert.equal(selects.length, 4);
+  assert.equal(buttons.length, 4);
+  assert.deepEqual(selects.map(node => node.props.value), ['medium', 'hard', 'medium', 'medium']);
+  selects[0].props.onValueChange('easy');
+  assert.deepEqual(drafted, [['travel', 'easy']]);
+  assert.deepEqual(opened, []);
+  const next = nodes(DefaultTopicTiles({ ...props, drafts: { ...props.drafts, travel: 'easy' } }));
+  const trigger = {};
+  next.find(node => node.type === 'button').props.onClick({ currentTarget: trigger });
+  assert.deepEqual(opened, [['travel', 'easy', trigger]]);
+  assert.equal(next.filter(node => node.type === Select.Root)[1].props.value, 'hard');
+  const html = renderToStaticMarkup(React.createElement(DefaultTopicTiles, { ...props, disabled: true }));
+  assert.equal((html.match(/<button[^>]* disabled=""/g) || []).length, 8);
 });
 test('catalogue details display recorded difficulty without inventing historical medium', () => {
   const practice = { id: 'draft', title: 'Theme', teacherName: 'Teacher', image: null, parameters: [], setup: { level: 'A1', durationMinutes: 5 } };

@@ -23,8 +23,8 @@ export function SubmissionsTable({ submissions, practiceId, onViewReport }: {
         <td className="px-4 py-4"><time dateTime={item.startedAt}>{timestamp(item.startedAt)}</time></td>
         <td className="px-4 py-4">{item.completedAt === null ? <span className="text-muted-foreground">Not recorded</span> : <time dateTime={item.completedAt}>{timestamp(item.completedAt)}</time>}</td>
         <td className="px-4 py-4">{item.reportAvailable ? onViewReport
-          ? <button type="button" className="font-medium text-primary underline underline-offset-4 focus-visible:ring-4 focus-visible:ring-ring/50" aria-label={`View report for ${item.studentName}, started ${timestamp(item.startedAt)}`} onClick={() => onViewReport(item)}>View report</button>
-          : <Link className="font-medium text-primary underline underline-offset-4" aria-label={`View report for ${item.studentName}, started ${timestamp(item.startedAt)}`} to={`/teacher/practices/${practiceId}/results/${item.sessionId}`}>View report</Link>
+          ? <button type="button" className="app-action app-action-compact" aria-label={`View report for ${item.studentName}, started ${timestamp(item.startedAt)}`} onClick={() => onViewReport(item)}>View report</button>
+          : <Link className="app-action app-action-compact" aria-label={`View report for ${item.studentName}, started ${timestamp(item.startedAt)}`} to={`/teacher/practices/${practiceId}/results/${item.sessionId}`}>View report</Link>
           : <span className="text-muted-foreground">Not available</span>}</td>
       </tr>)}</tbody>
     </table>
@@ -64,7 +64,7 @@ export function TeacherResultsView() {
   const student = submissions?.find(item => item.sessionId === sessionId);
   return <main className="authenticated-page [overflow-wrap:anywhere]">
     <RoleHeader title={sessionId ? 'Saved student report' : 'Challenge results'} description="Read-only evidence from student attempts on your challenge." />
-    <nav className="mb-6"><Link className="text-sm text-primary underline" to={sessionId ? `/teacher/practices/${practiceId}/results` : '/teacher'}>{sessionId ? 'Back to challenge results' : 'Back to your practices'}</Link></nav>
+    <nav className="mb-6"><Link className="app-action" to={sessionId ? `/teacher/practices/${practiceId}/results` : '/teacher'}>{sessionId ? 'Back to challenge results' : 'Back to your practices'}</Link></nav>
     {loading && <p className="rounded-xl border bg-card p-5 text-sm" role="status">Loading saved results…</p>}
     {!loading && error && <div className="rounded-xl border p-5" role="alert"><p>{error}</p><Button variant="outline" className="mt-3" onClick={() => setAttempt(current => current + 1)}>Try again</Button></div>}
     {!loading && practice && <header className="mb-6 rounded-xl border bg-primary/5 p-5"><h2 className="text-xl font-semibold break-words">{practice.title}</h2><p className="mt-1 text-sm text-muted-foreground">{practice.setup.level} · {practice.setup.durationMinutes} minutes · {practice.setup.topic.replaceAll('-', ' ')}</p>

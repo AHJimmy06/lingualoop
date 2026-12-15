@@ -82,7 +82,7 @@ export function PracticeReportContent({ report, session = null, turnsUnavailable
             const saved = report.corrections.find(item => item.sequence === correction.sequence);
             const original = saved?.original ?? session?.turns.find(turn => turn.sequence === correction.sequence)?.transcript;
             return <tr key={correction.sequence} className="align-top even:bg-muted/30">
-              <th className="border-b px-4 py-4 font-semibold text-muted-foreground" scope="row">{session && !turnsUnavailable ? <a className="text-primary underline underline-offset-2" href={`#turn-${correction.sequence}`}>Turn {correction.sequence}</a> : `Turn ${correction.sequence}`}</th>
+              <th className="border-b px-4 py-4 font-semibold text-muted-foreground" scope="row">{session && !turnsUnavailable ? <a className="app-action app-action-compact" href={`#turn-${correction.sequence}`}>Turn {correction.sequence}</a> : `Turn ${correction.sequence}`}</th>
               <td className="whitespace-pre-wrap border-b px-4 py-4 leading-6">{original ?? 'The original text is unavailable.'}</td>
               <td className="border-b px-4 py-3 leading-6">{support ? <div className="flex items-start gap-2">
                 <p lang="en" className="min-w-0 whitespace-pre-wrap">{support.suggestedEnglish}</p>

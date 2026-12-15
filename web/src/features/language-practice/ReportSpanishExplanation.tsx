@@ -13,8 +13,8 @@ export function ReportSpanishExplanation({ title, translation, explanations, lab
   return <Dialog.Root>
     <Dialog.Trigger render={<Button type="button" variant="outline" size="icon" />} title={label} aria-label={label}><Languages className="size-4" aria-hidden="true" /></Dialog.Trigger>
     <Dialog.Portal>
-      <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-      <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 max-h-[85svh] w-[calc(100%_-_2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-6 shadow-xl [overflow-wrap:anywhere]">
+      <Dialog.Backdrop className="app-dialog-backdrop fixed inset-0 z-40 bg-black/40" />
+      <Dialog.Popup className="app-dialog-motion fixed left-1/2 top-1/2 z-50 max-h-[85svh] w-[calc(100%_-_2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-6 shadow-xl [overflow-wrap:anywhere]">
         <div className="flex items-start justify-between gap-3">
           <Dialog.Title className="text-xl font-semibold">{title} · Español</Dialog.Title>
           <Dialog.Close render={<Button type="button" variant="ghost" size="icon" />} title="Close Spanish explanation" aria-label="Close Spanish explanation"><X className="size-4" aria-hidden="true" /></Dialog.Close>
