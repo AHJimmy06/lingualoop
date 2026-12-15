@@ -21,7 +21,7 @@ const React = require('react');
 const Module = require('node:module');
 
 // Execute the view with deterministic hooks; no effects, media, timers or API calls.
-function renderLiveSession(session, remainingMs = 60000, submitTurn) {
+function renderLiveSession(session, remainingMs = 60000, submitTurn, visit = { action: "POP", state: null }) {
   const state = [session, false];
   let cursor = 0;
   let memoCursor = 0;
@@ -49,7 +49,7 @@ function renderLiveSession(session, remainingMs = 60000, submitTurn) {
   const originalRequire = module.require.bind(module);
   module.require = request => {
     if (request === 'react') return hooks;
-    if (request === 'react-router-dom') return { useParams: () => ({ sessionId: 'session-a' }), useNavigate: () => () => {}, Link: 'a' };
+    if (request === 'react-router-dom') return { useParams: () => ({ sessionId: 'session-a' }), useNavigate: () => () => {}, useLocation: () => ({ state: visit.state }), useNavigationType: () => visit.action, Link: 'a' };
     if (request === '../../auth-session') return { authSession: {} };
     if (request === './language-practice-client') return { LanguagePracticeClient: class { submitTurn = submitTurn; } };
     if (request === './SessionPracticeImage') return { SessionPracticeImage: 'SessionPracticeImage' };
@@ -254,7 +254,7 @@ test('response audio attempts autoplay, exposes fallback replay, and revokes URL
 
 test('recorder is remounted per session and stale recorded callbacks cannot submit', () => {
   const view = fs.readFileSync(viewPath, 'utf8');
-  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} />}'));
+  assert.ok(view.includes('{!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === \'number\' ? firstSpeakIntent : undefined} />}'));
   assert.equal((view.match(/<PracticeRecorder\b/g) || []).length, 1);
   const callback = view.match(/const onRecorded = \(blob: Blob\) => \{([\s\S]*?)\n  \};/);
   assert.ok(callback, 'onRecorded callback should exist');
@@ -484,4 +484,13 @@ test('confirmed synthesis failure discards the old recording and allows a new ID
   assert.equal(submits, 1);
   assert.equal(controller.canRecord(false), false);
   assert.notEqual(controller.record(new Blob(['new'], { type: 'audio/webm' }), true).clientTurnId, original.clientTurnId);
+});
+
+
+test('first Speak can only arm the recorder on its new navigation, not a history restore', () => {
+  const getRecorder = visit => nodes(renderLiveSession({ ...session, turns: [] }, 60_000, undefined, visit).render()).find(node => node.type === 'PracticeRecorder');
+  const state = { firstSpeakIntent: 7 };
+  assert.equal(getRecorder({ action: 'REPLACE', state }).props.firstSpeakIntent, 7);
+  assert.equal(getRecorder({ action: 'PUSH', state: null }).props.firstSpeakIntent, undefined);
+  assert.equal(getRecorder({ action: 'POP', state }).props.firstSpeakIntent, undefined);
 });

@@ -6,6 +6,7 @@ import {
   isRecorderShortcut,
   MAX_RECORDING_MS,
 } from './practice-recorder-guards';
+import { consumeFirstSpeakIntent } from './first-speak-intent';
 import { RecordingBuffer } from './react-recorder-state';
 import { SpeakingEventState } from './react-live-audio';
 import { monitorRecordingSilence, type RecordingSilenceMonitor } from './recording-silence';
@@ -13,6 +14,8 @@ import { monitorRecordingSilence, type RecordingSilenceMonitor } from './recordi
 type PracticeRecorderProps = {
   disabled?: boolean;
   autoStopOnSilence?: boolean;
+  firstSpeakSessionId?: string;
+  firstSpeakIntent?: number;
   actions?: ReactNode;
   onRecorded: (blob: Blob) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -21,7 +24,7 @@ type PracticeRecorderProps = {
 
 const failureMessage = 'Recording could not be completed. Please try again.';
 
-export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, onRecordingChange, actions, autoStopOnSilence = false }: PracticeRecorderProps) {
+export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, onRecordingChange, actions, autoStopOnSilence = false, firstSpeakSessionId, firstSpeakIntent }: PracticeRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [starting, setStarting] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
@@ -210,6 +213,16 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
   useEffect(() => {
     onBusyChangeRef.current?.(starting || recording);
   }, [recording, starting]);
+
+  useEffect(() => {
+    if (disabled || !firstSpeakSessionId || firstSpeakIntent === undefined) return;
+    let active = true;
+    // Strict Mode's mount/cleanup probe must not consume the one-time Speak intent.
+    queueMicrotask(() => {
+      if (active && !disabledRef.current && consumeFirstSpeakIntent(firstSpeakSessionId, firstSpeakIntent)) void start();
+    });
+    return () => { active = false; };
+  }, [disabled, firstSpeakIntent, firstSpeakSessionId, start]);
 
   return (
     <div className="grid w-full min-w-0 justify-items-center gap-2 text-center">

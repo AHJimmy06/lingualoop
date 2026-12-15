@@ -52,7 +52,7 @@ test('settings are adjacent to logout, use a keyboard modal and apply only to de
   assert.match(setupSource, /Choose a conversation or a teacher-created practice/);
   assert.doesNotMatch(setupSource, /Choose the same activity at Easy, Medium or Hard/);
   assert.match(setupSource, /CEFR \{preferences\.level\} · \{preferences\.durationMinutes\} minutes<\/p>/);
-  assert.match(setupSource, /client\.createSession\(\{ \.\.\.preferences, topic:/);
+  assert.match(setupSource, /navigate\('\/language-practice\/ready', \{ state: \{ \.\.\.preferences, topic/);
   const catalogue = fs.readFileSync(path.join(__dirname, '../src/features/language-practice/PracticeCatalogue.tsx'), 'utf8');
   assert.doesNotMatch(catalogue, /Teacher-created practices|Select a practice to review/);
   assert.match(catalogue, /<Dialog\.Root open=\{open\}/);
@@ -61,6 +61,6 @@ test('settings are adjacent to logout, use a keyboard modal and apply only to de
   assert.doesNotMatch(catalogue, /readPreferences|savePreferences/);
   assert.match(setupSource, /setPracticeDetailsOpen\(true\)/);
   assert.match(setupSource, /<Dialog\.Title className="text-xl font-semibold">Practice details/);
-  assert.match(setupSource, /<Button className="mt-4 w-full" size="lg"[\s\S]*'Start practice'/);
+  assert.match(setupSource, /<Button className="mt-4 w-full" size="lg"[\s\S]*>Start practice<\/Button>/);
   assert.doesNotMatch(setupSource, /Selected:.*Start practice/);
 });

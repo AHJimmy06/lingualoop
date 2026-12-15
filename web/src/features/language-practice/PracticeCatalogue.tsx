@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { X } from 'lucide-react';
 import { PracticeImage } from './PracticeImage';
 import { difficultyLabel } from './practice-preferences';
+import { armFirstSpeakIntent } from './first-speak-intent';
 import { LanguagePracticeClient, LanguagePracticeClientError, type TeacherPractice } from './language-practice-client';
 
 export function PracticeDetails({ practice, showTeacherContext = false }: { practice: TeacherPractice; showTeacherContext?: boolean }) {
@@ -50,7 +51,10 @@ function ChallengeCard({ practice, disabled = false, claimStart }: {
     pending.current = true; setBusy(true); setError('');
     try {
       const session = await client.createCustomSession({ practiceId: practice.id });
-      if (mounted.current) navigate(`/language-practice/sessions/${session.id}`);
+      if (mounted.current) {
+        const firstSpeakIntent = practice.activity?.mode !== 'single-response' && session.activity?.mode !== 'single-response' ? armFirstSpeakIntent(session.id) : undefined;
+        navigate(`/language-practice/sessions/${session.id}`, { state: { firstSpeakIntent } });
+      }
     } catch (failure) {
       if (mounted.current) setError(failure instanceof LanguagePracticeClientError ? failure.message : 'The session was not confirmed. Try again.');
     } finally {
@@ -80,7 +84,8 @@ function ChallengeCard({ practice, disabled = false, claimStart }: {
       <div className="flex items-start justify-between gap-3"><div><Dialog.Title className="text-xl font-semibold">Practice details</Dialog.Title><Dialog.Description className="mt-1 text-sm text-muted-foreground">Review the fixed settings and conversation requirements before starting.</Dialog.Description></div><Dialog.Close disabled={busy} render={<Button size="icon" variant="ghost" />} aria-label="Close practice details"><X className="size-4" aria-hidden="true" /></Dialog.Close></div>
       <PracticeDetails practice={practice} />
       {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
-      <Button className="mt-4 w-full" disabled={busy || disabled} onClick={() => void start()}>{busy ? 'Starting practice…' : 'Start practice'}</Button>
+      {practice.activity?.mode !== 'single-response' && <p className="mt-3 text-sm text-muted-foreground">Your timer starts when you choose Start speaking.</p>}
+      <Button className="mt-4 w-full" disabled={busy || disabled} onClick={() => void start()}>{busy ? 'Starting practice…' : practice.activity?.mode === 'single-response' ? 'Start practice' : 'Start speaking'}</Button>
     </Dialog.Popup></Dialog.Portal>
   </Dialog.Root>;
 }
@@ -129,7 +134,10 @@ export function CustomPracticeView() {
     pending.current = true; setStarting(true); setError('');
     try {
       const session = await client.createCustomSession({ practiceId: practice.id });
-      if (generation === startGeneration.current) navigate(`/language-practice/sessions/${session.id}`);
+      if (generation === startGeneration.current) {
+        const firstSpeakIntent = practice.activity?.mode !== 'single-response' && session.activity?.mode !== 'single-response' ? armFirstSpeakIntent(session.id) : undefined;
+        navigate(`/language-practice/sessions/${session.id}`, { state: { firstSpeakIntent } });
+      }
     } catch (failure) {
       if (generation === startGeneration.current) setError(failure instanceof LanguagePracticeClientError ? failure.message : 'The session was not confirmed. Try again.');
     } finally {
@@ -143,7 +151,8 @@ export function CustomPracticeView() {
     {error && <div className="my-4" role="alert"><p>{error}</p>{!practice && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Try again</Button>}</div>}
     {!loading && practice && <>
       <div className="min-w-0 [&_h2]:max-w-prose [&_p]:max-w-prose [&_ol]:max-w-prose"><PracticeDetails practice={practice} /></div>
-      <Button className="mt-4" disabled={starting} onClick={() => void start()}>{starting ? 'Starting practice…' : 'Start teacher practice'}</Button>
+      {practice.activity?.mode !== 'single-response' && <p className="mt-3 text-sm text-muted-foreground">Your timer starts when you choose Start speaking.</p>}
+      <Button className="mt-4" disabled={starting} onClick={() => void start()}>{starting ? 'Starting practice…' : practice.activity?.mode === 'single-response' ? 'Start teacher practice' : 'Start speaking'}</Button>
     </>}
     <nav className="mt-6"><Link className="text-sm text-primary underline" to="/language-practice">Return to catalogue and default practice</Link></nav>
   </main>;

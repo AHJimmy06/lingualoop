@@ -14,13 +14,15 @@ Module._resolveFilename = function (request, parent, isMain, options) {
   return resolve.call(this, request.startsWith('@/') ? path.join(__dirname, '../src', request.slice(2)) : request, parent, isMain, options);
 };
 const navigate = [];
+let readyState;
 let routeParams = {};
 const load = Module._load;
 Module._load = function (request, parent, isMain) {
-  if (request === 'react-router-dom') return { useNavigate: () => destination => navigate.push(destination), Link: props => React.createElement('a', { href: props.to }, props.children), useParams: () => routeParams };
+  if (request === 'react-router-dom') return { useNavigate: () => (destination, options) => { navigate.push(destination); if (destination === '/language-practice/ready') readyState = options.state; }, useLocation: () => ({ state: readyState }), Link: props => React.createElement('a', { href: props.to }, props.children), useParams: () => routeParams };
   return load.call(this, request, parent, isMain);
 };
 const { authSession } = require('../src/auth-session.ts');
+const { ConversationReadyView } = require('../src/features/language-practice/ConversationReadyView.tsx');
 const { LanguagePracticeClient } = require('../src/features/language-practice/language-practice-client.ts');
 const optionModule = require('../src/features/language-practice/practice-options.ts');
 const { LanguagePracticeSetupView, DefaultTopicTiles } = require('../src/features/language-practice/LanguagePracticeSetupView.tsx');
@@ -90,12 +92,19 @@ test('default UI retains chosen settings across topic selection, tolerates denie
     find(tree, node => node.type === DefaultTopicTiles).props.onSelect('work', 'medium');
     tree = h.render();
     const start = find(tree, node => text(node) === 'Start practice');
-    start.props.onClick(); start.props.onClick();
+    start.props.onClick();
+    assert.equal(navigate.at(-1), '/language-practice/ready');
+    assert.deepEqual(calls, []);
+    const ready = harness(ConversationReadyView);
+    try {
+    const speak = find(ready.render(), node => text(node) === 'Start speaking');
+    await ready.effects();
+    speak.props.onClick(); speak.props.onClick();
     assert.deepEqual(calls, [{ topic: 'work', level: 'B2', durationMinutes: 10, difficulty: 'medium' }]);
-    assert.equal(find(h.render(), node => text(node) === 'Starting practice…').props.disabled, true);
-    assert.equal(find(h.render(), node => node.type === PracticeCatalogue).props.disabled, true, 'cannot admit a custom session while a default session is pending');
+    assert.equal(find(ready.render(), node => text(node) === 'Starting conversation…').props.disabled, true);
     pending.resolve({ id }); await new Promise(done => setImmediate(done));
     assert.equal(navigate.at(-1), `/language-practice/sessions/${id}`);
+    } finally { ready.restore(); readyState = undefined; }
   } finally { h.restore(); optionModule.fetchPracticeOptions = originalOptions; LanguagePracticeClient.prototype.createSession = originalStart; authSession.currentProfile = originalProfile; }
 });
 test('settings drafts cancel without changing defaults, and save level/duration/difficulty only', () => {
@@ -117,7 +126,7 @@ test('settings drafts cancel without changing defaults, and save level/duration/
 });
 test('challenge confirms fixed requirements before exact custom start and retains safe retry after failure', async () => {
   const original = LanguagePracticeClient.prototype.createCustomSession;
-  const practice = { id, teacherId: id, teacherName: 'Teacher', title: 'Fixed challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions first' }] };
+  const practice = { id, teacherId: id, teacherName: 'Teacher', activity: { mode: 'single-response' }, title: 'Fixed challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions first' }] };
   const card = React.Children.toArray(PracticeCards({ practices: [practice] }).props.children)[0];
   const calls = []; const pending = deferred();
   LanguagePracticeClient.prototype.createCustomSession = input => { calls.push(input); return pending.promise; };
@@ -145,7 +154,7 @@ test('held custom start locks the parent in both directions, recovers on failure
     custom: LanguagePracticeClient.prototype.createCustomSession,
     start: LanguagePracticeClient.prototype.createSession,
   };
-  const practice = { id, teacherId: id, teacherName: 'Teacher', title: 'Challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions' }] };
+  const practice = { id, teacherId: id, teacherName: 'Teacher', activity: { mode: 'single-response' }, title: 'Challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions' }] };
   optionModule.fetchPracticeOptions = async () => options;
   LanguagePracticeClient.prototype.listPractices = async () => [practice];
   const customRequests = []; const defaultRequests = [];
@@ -191,34 +200,21 @@ test('held custom start locks the parent in both directions, recovers on failure
     tree = cardTree();
     assert.equal(find(tree, node => text(node) === 'Starting practice…').props.disabled, true);
     customRequests[0].reject(Error('not confirmed')); await new Promise(done => setImmediate(done));
-    assertControls(parentTree(), false); cardTree();
-    staleDefault.props.onClick(); staleCustom.props.onClick();
-    assert.equal(defaultRequests.length, 1);
-    assert.equal(customRequests.length, 1, 'a held default POST must prevent stale custom admission');
-    parentTree(); tree = cardTree();
-    assertControls(parentTree(), true);
-    defaultRequests[0].reject(Error('not confirmed')); await new Promise(done => setImmediate(done));
     assertControls(parentTree(), false); tree = cardTree();
+    const beforeUnmount = navigate.length;
     find(tree, node => text(node) === 'Start practice').props.onClick();
     assertControls(parentTree(), true);
     child.unmount();
-    assertControls(parentTree(), true);
-    // Unmounting a card must not admit another start while its POST is still held.
-    find(parentTree(), node => text(node) === 'Start practice').props.onClick();
-    assert.equal(defaultRequests.length, 1);
-    const navigationCount = navigate.length;
+    staleDefault.props.onClick();
+    assert.equal(defaultRequests.length, 0);
     customRequests[1].resolve({ id }); await new Promise(done => setImmediate(done));
-    assert.equal(navigate.length, navigationCount, 'no late navigation after card unmount');
+    assert.equal(navigate.length, beforeUnmount, 'no late navigation after card unmount');
     assert.equal(child.lateUpdates, 0);
     assertControls(parentTree(), false);
-    find(parentTree(), node => text(node) === 'Start practice').props.onClick();
-    const pendingTree = parentTree();
-    assert.equal(find(pendingTree, node => node.type === PracticeSettingsDialog).props.disabled, true);
-    assert.equal(find(pendingTree, node => node.type === DefaultTopicTiles).props.disabled, true);
-    parent.unmount();
-    defaultRequests[1].resolve({ id }); await new Promise(done => setImmediate(done));
-    assert.equal(navigate.length, navigationCount, 'no late default navigation after parent unmount');
-    assert.equal(parent.lateUpdates, 0);
+    staleDefault.props.onClick();
+    assert.equal(navigate.at(-1), '/language-practice/ready');
+    assert.equal(defaultRequests.length, 0);
+
   } finally {
     child?.restore(); catalogue.restore(); parent.restore();
     optionModule.fetchPracticeOptions = originals.options;
@@ -234,7 +230,7 @@ for (const leave of ['unmount', 'route-change', 'mounted-retry']) {
     const nextId = '123e4567-e89b-42d3-a456-426614174001';
     routeParams = { practiceId: id };
     const requests = [];
-    LanguagePracticeClient.prototype.getPractice = async practiceId => ({ id: practiceId, teacherId: id, teacherName: 'Teacher', title: 'Fixed challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions' }] });
+    LanguagePracticeClient.prototype.getPractice = async practiceId => ({ id: practiceId, teacherId: id, teacherName: 'Teacher', activity: { mode: 'single-response' }, title: 'Fixed challenge', setup: { topic: 'travel', level: 'C1', durationMinutes: 15 }, parameters: [{ id, requirement: 'Ask directions' }] });
     LanguagePracticeClient.prototype.createCustomSession = input => {
       const request = deferred(); requests.push({ input, ...request }); return request.promise;
     };

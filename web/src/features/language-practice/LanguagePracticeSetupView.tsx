@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, LogOut, X } from 'lucide-react';
 import { Dialog } from '@base-ui/react/dialog';
 import { authSession } from '../../auth-session';
 import { Button } from '../../components/ui/button';
-import { LanguagePracticeClient, LANGUAGE_PRACTICE_DIFFICULTIES, type PracticeDifficulty, type PracticeSetup } from './language-practice-client';
+import { LANGUAGE_PRACTICE_DIFFICULTIES, type PracticeDifficulty, type PracticeSetup } from './language-practice-client';
 import { fetchPracticeOptions, type PracticeOptions } from './practice-options';
 import { getPracticeScene } from './PracticeScene';
 import { PracticeCatalogue, type ClaimPracticeStart } from './PracticeCatalogue';
@@ -32,7 +32,6 @@ export function DefaultTopicTiles({ options, topic, difficulty, level, onSelect,
 
 export function LanguagePracticeSetupView() {
   const navigate = useNavigate();
-  const client = useMemo(() => new LanguagePracticeClient(authSession), []);
   const ownerId = authSession.profile?.ownerId ?? '';
   const [preferences, setPreferences] = useState(() => readPreferences(ownerId));
   const [options, setOptions] = useState<PracticeOptions | null>(null);
@@ -41,7 +40,6 @@ export function LanguagePracticeSetupView() {
   const [topic, setTopic] = useState('');
   const [practiceDetailsOpen, setPracticeDetailsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [starting, setStarting] = useState(false);
   const pending = useRef(false);
   const mounted = useRef(true);
@@ -57,7 +55,6 @@ export function LanguagePracticeSetupView() {
       if (mounted.current) setStarting(false);
     };
   };
-  const [creationError, setCreationError] = useState('');
   const [settingsMessage, setSettingsMessage] = useState('');
   const canStart = isPracticeSetupValid(options, preferences.level, topic, preferences.durationMinutes);
   async function loadOptions() {
@@ -84,20 +81,9 @@ export function LanguagePracticeSetupView() {
     setPreferences(value);
     setSettingsMessage(savePreferences(ownerId, value) ? 'Default practice settings saved.' : 'Settings apply for this visit. Browser storage is unavailable; they may not be remembered.');
   }
-  async function startPractice() {
-    if (!canStart) return;
-    const release = claimStart();
-    if (!release) return;
-    setCreating(true); setCreationError('');
-    try {
-      const created = await client.createSession({ ...preferences, topic: topic as PracticeSetup['topic'] });
-      if (mounted.current) navigate(`/language-practice/sessions/${created.id}`);
-    } catch {
-      if (mounted.current) setCreationError('Practice could not be started. No session was confirmed; please try again.');
-    } finally {
-      release();
-      if (mounted.current) setCreating(false);
-    }
+  function startPractice() {
+    if (!canStart || pending.current || loggingOut || !mounted.current) return;
+    navigate('/language-practice/ready', { state: { ...preferences, topic } });
   }
   async function logout() {
     if (loggingOut || pending.current) return;
@@ -121,16 +107,15 @@ export function LanguagePracticeSetupView() {
           if (pending.current || loggingOut) return;
           setTopic(value);
           changeSettings({ ...preferences, difficulty });
-          setCreationError('');
           setPracticeDetailsOpen(true);
         }} disabled={starting || loggingOut} />}
         <PracticeCatalogue disabled={starting || loggingOut} claimStart={claimStart} />
       </div>
       {!loading && !error && options && <>
-        <Dialog.Root open={practiceDetailsOpen} onOpenChange={next => { if (!pending.current) { setPracticeDetailsOpen(next); if (!next) setCreationError(''); } }}>
+        <Dialog.Root open={practiceDetailsOpen} onOpenChange={next => { if (!pending.current) setPracticeDetailsOpen(next); }}>
           <Dialog.Portal><Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
             <Dialog.Popup className="fixed left-1/2 top-1/2 z-50 max-h-[90svh] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl sm:p-6">
-              <div className="flex items-start justify-between gap-3"><div><Dialog.Title className="text-xl font-semibold">Practice details</Dialog.Title><Dialog.Description className="mt-1 text-sm text-muted-foreground">Review this activity before starting your conversation.</Dialog.Description></div><Dialog.Close disabled={creating} render={<Button size="icon" variant="ghost" />} aria-label="Close practice details"><X className="size-4" aria-hidden="true" /></Dialog.Close></div>
+              <div className="flex items-start justify-between gap-3"><div><Dialog.Title className="text-xl font-semibold">Practice details</Dialog.Title><Dialog.Description className="mt-1 text-sm text-muted-foreground">Review this activity before starting your conversation.</Dialog.Description></div><Dialog.Close disabled={starting} render={<Button size="icon" variant="ghost" />} aria-label="Close practice details"><X className="size-4" aria-hidden="true" /></Dialog.Close></div>
               <div className="mt-4 overflow-hidden rounded-xl border bg-background">
                 <img src={getPracticeScene(topic).image} alt="" className="h-40 w-full object-cover" />
                 <div className="p-4"><h3 className="font-semibold">{options.topics.find(item => item.code === topic)?.label}</h3>
@@ -138,8 +123,7 @@ export function LanguagePracticeSetupView() {
                   <h4 className="mt-4 text-sm font-semibold">Conversation activity</h4><p className="mt-1 text-sm leading-6 text-muted-foreground">Practice a conversation about {options.topics.find(item => item.code === topic)?.label?.toLowerCase()} at the selected task difficulty.</p>
                 </div>
               </div>
-              {creationError && <p className="mt-3 text-sm text-destructive" role="alert">{creationError}</p>}
-              <Button className="mt-4 w-full" size="lg" disabled={creating || loggingOut || !canStart} onClick={() => void startPractice()}>{creating ? 'Starting practice…' : 'Start practice'}</Button>
+              <Button className="mt-4 w-full" size="lg" disabled={starting || loggingOut || !canStart} onClick={startPractice}>Start practice</Button>
             </Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>

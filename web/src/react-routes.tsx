@@ -10,6 +10,7 @@ import {
 import { authSession } from './auth-session';
 import { LoginView } from './features/auth/LoginView';
 import { LanguagePracticeSetupView } from './features/language-practice/LanguagePracticeSetupView';
+import { ConversationReadyView } from './features/language-practice/ConversationReadyView';
 import { PracticeReportView } from './features/language-practice/PracticeReportView';
 import { LivePracticeView } from './features/language-practice/LivePracticeView';
 import { resolveRoute, type RefreshResult } from './react-route-policy';
@@ -60,6 +61,7 @@ export function ReactRoutes() {
         <Route path="/teacher/practices/:practiceId/results/:sessionId" element={<RouteGate><TeacherResultsView /></RouteGate>} />
         <Route path="/language-practice/practices/:practiceId" element={<RouteGate><CustomPracticeView /></RouteGate>} />
         <Route path="/language-practice/history" element={<RouteGate><PracticeHistoryView /></RouteGate>} />
+        <Route path="/language-practice/ready" element={<RouteGate><ConversationReadyView /></RouteGate>} />
         <Route path="/language-practice" element={
           <RouteGate><LanguagePracticeSetupView /></RouteGate>
         } />

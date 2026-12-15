@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { Volume2, ClipboardList, X, LogOut } from 'lucide-react';
 import { Dialog } from '@base-ui/react/dialog';
 import { authSession } from '../../auth-session';
@@ -26,6 +26,9 @@ const topicLabels: Record<string, string> = {
 
 export function LivePracticeView() {
   const { sessionId = '' } = useParams<{ sessionId: string }>();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const firstSpeakIntent: unknown = navigationType === 'POP' ? undefined : location.state?.firstSpeakIntent;
   const navigate = useNavigate();
   const client = useMemo(() => new LanguagePracticeClient(authSession), []);
   const turnController = useMemo(() => new LiveTurnController(), [sessionId]);
@@ -436,7 +439,7 @@ export function LivePracticeView() {
             </ol>
         <section className="mt-4 grid min-w-0 shrink-0 justify-items-center gap-3 border-t pt-4 pb-1" aria-label="Voice turn controls">
           {!turnController.pending && !active && <p className="max-w-md text-center text-sm leading-6 text-muted-foreground">This session has expired. You can no longer record a new turn.</p>}
-          {!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} />}
+          {!turnController.pending && <PracticeRecorder key={sessionId} disabled={!active || finishing} onRecorded={onRecorded} onBusyChange={onRecorderBusyChange} onRecordingChange={onRecordingChange} actions={sessionActions} autoStopOnSilence={!singleResponse} firstSpeakSessionId={singleResponse ? undefined : sessionId} firstSpeakIntent={!singleResponse && typeof firstSpeakIntent === 'number' ? firstSpeakIntent : undefined} />}
           {turnController.pending && <div className="flex w-full items-center justify-center gap-2"><Button type="button" variant="outline" disabled={submitting} onClick={() => void checkSameTurn(false)}>
             {submitting ? 'Checking…' : 'Check for response'}
           </Button>{sessionActions}</div>}
