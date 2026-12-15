@@ -64,7 +64,7 @@ test('retrieves a session only by the bound owner and session UUIDs', async () =
   const session = await fake.store.getSession(OWNER_ID, SESSION_ID);
   assert.equal(session.id, SESSION_ID);
   assert.match(fake.calls[0].sql, /WHERE owner_id = \$1 AND id = \$2/i);
-  assert.match(fake.calls[0].sql, /GREATEST\(0, FLOOR\(EXTRACT\(EPOCH FROM \(expires_at - NOW\(\)\)\) \* 1000\)::INTEGER\) AS "remainingMs"/i);
+  assert.match(fake.calls[0].sql, /GREATEST\(0, FLOOR\(EXTRACT\(EPOCH FROM \(expires_at - NOW\(\)\)\) \* 1000\)\)::INTEGER AS "remainingMs"/i);
   assert.deepEqual(fake.calls[0].parameters, [OWNER_ID, SESSION_ID]);
   assert.equal(await fakeExecutor({ rows: [] }).store.getSession(OWNER_ID, SESSION_ID), null);
 });

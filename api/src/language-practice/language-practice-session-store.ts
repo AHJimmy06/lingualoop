@@ -88,7 +88,7 @@ const FIND_SESSION_SQL = `
     level, topic, difficulty,
     duration_minutes AS "durationMinutes",
     started_at AS "startedAt", expires_at AS "expiresAt",
-    GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (expires_at - NOW())) * 1000)::INTEGER) AS "remainingMs"
+    GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (expires_at - NOW())) * 1000))::INTEGER AS "remainingMs"
   FROM lingualoop_language_practice_sessions
   WHERE owner_id = $1 AND id = $2
 `;

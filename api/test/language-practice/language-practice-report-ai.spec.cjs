@@ -34,6 +34,22 @@ function fakeClient(response) {
   return { calls, client: { responses: { create: async (request) => { calls.push(request); return response; } } } };
 }
 
+test('reopens legacy single-response reports with no coach correction evidence', async () => {
+  const response = { ...output, corrections: [] };
+  const fake = fakeClient({ status: 'completed', output_text: JSON.stringify(response) });
+  const adapter = new LanguagePracticeReportAiAdapter(fake.client, 'injected-model');
+  const emptyEvidence = [{ ...turns[0], spanishCorrectionEvidence: '' }];
+  await assert.rejects(() => adapter.generate(emptyEvidence), error => {
+    assert.deepEqual(getLanguagePracticeReportAiDiagnostic(error), { code: 'invalid_input', component: 'ai_input' });
+    return true;
+  });
+  assert.equal(fake.calls.length, 0);
+  assert.deepEqual(await adapter.generate(emptyEvidence, { activity: { mode: 'single-response', aiRole: '', location: '' } }), response);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(JSON.parse(fake.calls[0].input[1].content.split('\n')[1]).turns[0].spanishCorrectionEvidence, null);
+  assert.equal(emptyEvidence[0].spanishCorrectionEvidence, '');
+});
+
 test('sends bounded untrusted session evidence once with strict JSON schema and explicit model', async () => {
   const fake = fakeClient({ status: 'completed', output_text: JSON.stringify(output) });
   const adapter = new LanguagePracticeReportAiAdapter(fake.client, 'injected-model');

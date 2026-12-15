@@ -206,6 +206,7 @@ function prepareInput(turns: readonly LanguagePracticeReportAiTurn[], options: L
   assertString(options.topic, 'topic', LANGUAGE_PRACTICE_REPORT_AI_LIMITS.topic, true);
   assertString(options.level, 'level', LANGUAGE_PRACTICE_REPORT_AI_LIMITS.level, true);
   const difficulty = parsePracticeDifficulty(options.difficulty === undefined ? null : options.difficulty);
+  const activity = parseActivityConfiguration(options.activity);
   const seen = new Set<number>();
   const boundedTurns = turns.map((turn, index) => {
     if (!turn || typeof turn !== 'object' || !Number.isSafeInteger(turn.sequence) || turn.sequence < 1 || seen.has(turn.sequence)) {
@@ -213,13 +214,16 @@ function prepareInput(turns: readonly LanguagePracticeReportAiTurn[], options: L
     }
     seen.add(turn.sequence);
     assertString(turn.transcript, `turn ${index} transcript`, LANGUAGE_PRACTICE_REPORT_AI_LIMITS.transcript);
-    if (turn.spanishCorrectionEvidence !== null) {
-      assertString(turn.spanishCorrectionEvidence, `turn ${index} correction evidence`, LANGUAGE_PRACTICE_REPORT_AI_LIMITS.correctionEvidence);
+    // Single-response turns are saved with an empty field because no coach correction was generated.
+    const evidence = activity.mode === 'single-response' && turn.spanishCorrectionEvidence === ''
+      ? null : turn.spanishCorrectionEvidence;
+    if (evidence !== null) {
+      assertString(evidence, `turn ${index} correction evidence`, LANGUAGE_PRACTICE_REPORT_AI_LIMITS.correctionEvidence);
     }
-    return { sequence: turn.sequence, transcript: turn.transcript, spanishCorrectionEvidence: turn.spanishCorrectionEvidence };
+    return { sequence: turn.sequence, transcript: turn.transcript, spanishCorrectionEvidence: evidence };
   });
   const parameters = parsePracticeParameters(options.parameters ?? []);
-  const serialized = JSON.stringify({ activity: parseActivityConfiguration(options.activity), topic: options.topic, level: options.level, difficulty, turns: boundedTurns, ...(parameters.length ? { parameters } : {}) });
+  const serialized = JSON.stringify({ activity, topic: options.topic, level: options.level, difficulty, turns: boundedTurns, ...(parameters.length ? { parameters } : {}) });
   if (serialized.length > LANGUAGE_PRACTICE_REPORT_AI_LIMITS.serializedInput) {
     throw new TypeError('serialized input exceeds its limit');
   }
