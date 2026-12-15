@@ -52,16 +52,16 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
     timerRef.current = null;
   }, []);
 
-  const releaseTracks = useCallback(() => {
-    const stream = streamRef.current;
   const releaseSilenceMonitor = useCallback(() => {
     const monitor = silenceMonitorRef.current;
     silenceMonitorRef.current = null;
     monitor?.stop();
   }, []);
 
-    streamRef.current = null;
+  const releaseTracks = useCallback(() => {
     releaseSilenceMonitor();
+    const stream = streamRef.current;
+    streamRef.current = null;
     stream?.getTracks().forEach((track) => track.stop());
   }, [releaseSilenceMonitor]);
 
@@ -157,13 +157,13 @@ export function PracticeRecorder({ disabled = false, onRecorded, onBusyChange, o
       }, { once: true });
       recorder.start(1000);
       startedAtRef.current = performance.now();
-      setRecording(true);
-      timerRef.current = setInterval(() => {
       if (autoStopOnSilence) {
         silenceMonitorRef.current = monitorRecordingSilence(acquiredStream, () => {
           if (!disposedRef.current && !disabledRef.current && operation === operationRef.current && recorderRef.current === recorder) stop();
         });
       }
+      setRecording(true);
+      timerRef.current = setInterval(() => {
         const elapsed = Math.min(performance.now() - startedAtRef.current, MAX_RECORDING_MS);
         setElapsedMs(elapsed);
         if (elapsed >= MAX_RECORDING_MS - 500) stop();
