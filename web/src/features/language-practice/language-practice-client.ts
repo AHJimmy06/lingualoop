@@ -1,7 +1,7 @@
 import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration'
 import type { AuthSession } from '../../auth-session'
 import { readTurnProgressFrames } from './turn-progress-stream'
-import { isValidSetup, hasSetupKeys, isPracticeDifficulty, hasResponseDifficulty, parseCoverage, parsePractice, validateCreatePractice, validatePracticeImage, MAX_PRACTICE_IMAGE_BYTES } from './practice-contract'
+import { isValidSetup, hasSetupKeys, isPracticeDifficulty, hasResponseDifficulty, parseCoverage, parsePractice, validateCreatePractice, validatePracticeImage, MAX_PRACTICE_IMAGE_BYTES, safeText } from './practice-contract'
 export const LANGUAGE_PRACTICE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export const LANGUAGE_PRACTICE_DURATIONS = [5, 10, 15] as const
 export const LANGUAGE_PRACTICE_TOPICS = ['travel', 'work', 'studies', 'everyday-conversation'] as const
@@ -356,6 +356,18 @@ export class LanguagePracticeClient {
     body.append('metadata', JSON.stringify(input))
     body.append('image', image, 'cover')
     return parsePractice(await this.readJson(await this.post('/api/language-practice/practices', body)))
+  }
+
+  async suggestPracticeSetting(image: Blob): Promise<string> {
+    validatePracticeImage(image)
+    const body = new FormData()
+    body.append('image', image, 'cover')
+    const response = await this.post('/api/language-practice/practices/suggest-setting', body)
+    const value = await this.readJson(response)
+    if (!isRecord(value) || !hasExactKeys(value, ['setting']) || !safeText(value.setting, 1000)) {
+      throw new LanguagePracticeClientError('invalid-response', response.status)
+    }
+    return value.setting
   }
 
   async getPracticeImage(id: string): Promise<Blob> {
