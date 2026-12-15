@@ -61,6 +61,7 @@ export function LivePracticeView() {
 
   const remainingMs = clock.anchor ? projectRemainingMs(clock.anchor, clock.now) : 0;
   const remainingSeconds = Math.ceil(remainingMs / 1000);
+  const endingSoon = session?.status === 'ACTIVE' && remainingMs > 0 && remainingMs <= 20_000;
   const recorderBusyRef = useRef(recorderBusy);
   recorderBusyRef.current = recorderBusy;
   const singleResponse = session?.activity?.mode === 'single-response';
@@ -311,8 +312,11 @@ export function LivePracticeView() {
           <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">{singleResponse ? 'Independent speaking assessment' : 'Timed English practice'}</p>
           <h1 id="session-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">{singleResponse ? 'Your independent response' : 'Your conversation'}</h1>
         </div>
-        {session && !singleResponse && <div className="shrink-0 rounded-full bg-secondary px-3 py-1.5 text-lg font-semibold tabular-nums" role="timer" aria-label="Time remaining">
-          {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}
+        {session && !singleResponse && <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className={`rounded-full px-3 py-1.5 text-lg font-semibold tabular-nums ${endingSoon ? 'bg-destructive/10 text-destructive' : 'bg-secondary'}`} role="timer" aria-label="Time remaining">
+            {Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, '0')}
+          </div>
+          <span className="text-xs font-medium text-destructive" role="status">{endingSoon ? 'Ending soon' : ''}</span>
         </div>}
       </header>
 

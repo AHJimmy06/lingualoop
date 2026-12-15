@@ -318,6 +318,16 @@ test('conversation follows newest turn and updated reply by scrolling only the i
   assert.doesNotMatch(source, /scrollIntoView|window\.scrollTo|history\.focus/);
 });
 
+test('conversation countdown warns in red and in text at twenty seconds, not before or after expiry', () => {
+  for (const [remainingMs, warning] of [[20001, false], [20000, true], [1000, true], [0, false]]) {
+    const all = nodes(renderLiveSession(session, remainingMs).render());
+    const timer = all.find(node => node.props.role === 'timer');
+    assert.ok(timer);
+    assert.equal(timer.props.className.includes('text-destructive'), warning, `timer color at ${remainingMs}ms`);
+    assert.equal(all.some(node => node.props.role === 'status' && node.props.children === 'Ending soon'), warning);
+  }
+});
+
 test('conversation guidance is an accessible heading info tooltip instead of a message placeholder', () => {
   const all = nodes(renderLiveSession({ ...session, turns: [] }).render());
   const hint = all.find(node => node.props.role === 'tooltip');
