@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationShutdown, type Provider } from '@nestjs/c
 import { spawn, type ChildProcess } from 'node:child_process';
 import { isAbsolute, resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { SttDiagnosticError } from './fastconformer-host';
 
 export const PRACTICE_RUNTIME = Symbol('PRACTICE_RUNTIME');
@@ -20,6 +21,12 @@ export type PracticeRuntimeConfiguration = {
 type SttHost = { transcribe(path: string): Promise<string> };
 const READINESS_TIMEOUT_MS = 6 * 60_000;
 const MAX_REQUEST_MS = 900_000;
+
+type ManagedWhisper = { child: ChildProcess; exited: AbortController; ready: boolean };
+
+function hasExited({ child, exited }: ManagedWhisper): boolean {
+  return exited.signal.aborted || child.exitCode !== null || child.signalCode !== null;
+}
 
 function isExactAbsolutePath(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0 || value.includes('\0') || !isAbsolute(value) ||
@@ -66,46 +73,103 @@ export function loadPracticeRuntimeConfiguration(env: NodeJS.ProcessEnv = proces
 @Injectable()
 export class PracticeRuntimeHost implements OnApplicationShutdown {
   private host?: SttHost;
-  private stopped = false;
-  private spawnFailed = false;
-  private sttProcess?: ChildProcess;
+  private readonly shutdown = new AbortController();
+  private sttProcess?: ManagedWhisper;
+  private warming?: Promise<ManagedWhisper>;
 
   constructor(private readonly configuration: PracticeRuntimeConfiguration) {}
 
   async start(): Promise<void> {
-    if (this.configuration.startMode === 'managed') {
-      this.sttProcess = spawn(this.configuration.pythonExecutable!, [
-        this.configuration.serverScript, '--host', '127.0.0.1', '--port', String(this.configuration.port),
-        '--model', this.configuration.model, '--compute-type', 'int8',
-        '--cpu-threads', String(this.configuration.cpuThreads),
-      ], { windowsHide: true, detached: process.platform !== 'win32', stdio: 'ignore' });
-      this.sttProcess.once('error', () => { this.spawnFailed = true; this.sttProcess = undefined; });
-    }
+    if (this.configuration.startMode === 'managed') await this.warmManagedProcess();
+    else await this.waitUntilReady();
+  }
+
+  private spawnManagedProcess(): ManagedWhisper {
+    const child = spawn(this.configuration.pythonExecutable!, [
+      this.configuration.serverScript, '--host', '127.0.0.1', '--port', String(this.configuration.port),
+      '--model', this.configuration.model, '--compute-type', 'int8',
+      '--cpu-threads', String(this.configuration.cpuThreads),
+    ], { windowsHide: true, detached: process.platform !== 'win32', stdio: 'ignore' });
+    const exited = new AbortController();
+    child.once('exit', () => exited.abort());
+    child.on('error', () => {
+      // A failed spawn has no PID; other child errors do not confirm termination.
+      if (child.pid === undefined) exited.abort();
+    });
+    return { child, exited, ready: false };
+  }
+
+  private async warmManagedProcess(): Promise<ManagedWhisper> {
+    if (this.shutdown.signal.aborted) throw new Error('Local STT startup cancelled');
+    if (this.warming) return this.warming;
+    let process = this.sttProcess;
+    if (!process || hasExited(process)) process = this.sttProcess = this.spawnManagedProcess();
+    if (process.ready) return process;
+    const warming = process;
+    // Keep the same live process if readiness times out; a fresh request can probe it again.
+    return this.warming = this.waitUntilReady(warming).then(() => {
+      warming.ready = true;
+      return warming;
+    }).finally(() => { this.warming = undefined; });
+  }
+
+  private async waitUntilReady(process?: ManagedWhisper): Promise<void> {
+    const signal = process
+      ? AbortSignal.any([this.shutdown.signal, process.exited.signal])
+      : this.shutdown.signal;
+    const checkRunning = () => {
+      if (this.shutdown.signal.aborted) throw new Error('Local STT startup cancelled');
+      if (process && hasExited(process)) throw new Error('Whisper STT exited during startup');
+    };
     const deadline = Date.now() + READINESS_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      if (this.stopped) throw new Error('Local STT startup cancelled');
-      if (this.configuration.startMode === 'managed' &&
-          (this.spawnFailed || this.sttProcess?.exitCode !== null && this.sttProcess?.exitCode !== undefined)) {
-        throw new Error('Whisper STT exited during startup');
-      }
+    checkRunning();
+    for (let remaining = deadline - Date.now(); remaining > 0; remaining = deadline - Date.now()) {
+      let ready = false;
       try {
-        const response = await fetch(`${this.configuration.serverUrl}/ready`, { signal: AbortSignal.timeout(1_000) });
+        const response = await fetch(`${this.configuration.serverUrl}/ready`, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(Math.min(1_000, remaining))]),
+        });
         const body: unknown = await response.json();
-        if (response.ok && body && typeof body === 'object' &&
-            (body as Record<string, unknown>).ready === true &&
-            (body as Record<string, unknown>).model === 'base.en') return;
-      } catch { /* model is still loading */ }
-      await new Promise((resolveWait) => setTimeout(resolveWait, 1_000));
+        ready = !!(response.ok && body && typeof body === 'object' &&
+          (body as Record<string, unknown>).ready === true &&
+          (body as Record<string, unknown>).model === 'base.en');
+      } catch { /* model is still loading or the probe was cancelled */ }
+      checkRunning();
+      if (ready) return;
+      const wait = Math.min(1_000, deadline - Date.now());
+      if (wait > 0) {
+        await sleep(wait, undefined, { signal }).catch((error: unknown) => {
+          checkRunning();
+          throw error;
+        });
+        checkRunning();
+      }
     }
     throw new Error('Whisper STT did not become ready during API startup');
   }
 
+  private ensureHostRunning(): void {
+    if (this.shutdown.signal.aborted) throw new SttDiagnosticError('host_stopped');
+  }
+
   getHost(): SttHost {
-    if (this.stopped) throw new SttDiagnosticError('host_stopped');
+    this.ensureHostRunning();
     return this.host ??= {
       transcribe: async (path: string) => {
+        this.ensureHostRunning();
         if (!isExactAbsolutePath(path)) throw new SttDiagnosticError('nemo_request_path');
+        const process = this.sttProcess;
+        if (process && (!process.ready || hasExited(process))) {
+          // Cold-start readiness can outlast a turn lease. Warm in the background without retaining this turn.
+          if (!this.warming) {
+            void this.warmManagedProcess().catch(() => { /* the next fresh turn can try again */ });
+          }
+          throw new SttDiagnosticError('nemo_request_process');
+        }
         const file = await readFile(path);
+        this.ensureHostRunning();
+        // Pin the request to its selected worker across async audio reads.
+        if (process && hasExited(process)) throw new SttDiagnosticError('nemo_request_process');
         const form = new FormData();
         form.set('model', 'base.en');
         form.set('language', 'en');
@@ -113,9 +177,11 @@ export class PracticeRuntimeHost implements OnApplicationShutdown {
         form.set('file', new Blob([file], { type: 'audio/wav' }), 'audio.wav');
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MAX_REQUEST_MS);
+        const signals = [this.shutdown.signal, controller.signal];
+        if (process) signals.push(process.exited.signal);
         try {
           const response = await fetch(`${this.configuration.serverUrl}/v1/audio/transcriptions`, {
-            method: 'POST', body: form, signal: controller.signal,
+            method: 'POST', body: form, signal: AbortSignal.any(signals),
           });
           if (!response.ok) throw new SttDiagnosticError('nemo_request_process');
           const payload: unknown = await response.json();
@@ -136,10 +202,11 @@ export class PracticeRuntimeHost implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
-    this.stopped = true;
-    const child = this.sttProcess;
+    this.shutdown.abort();
+    const processState = this.sttProcess;
     this.sttProcess = undefined;
-    if (!child || child.exitCode !== null) return;
+    if (!processState || hasExited(processState)) return;
+    const { child } = processState;
     if (process.platform !== 'win32' && child.pid) {
       try { process.kill(-child.pid, 'SIGTERM'); return; } catch { /* try the direct child */ }
     }
