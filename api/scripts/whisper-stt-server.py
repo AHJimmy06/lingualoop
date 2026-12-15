@@ -81,6 +81,7 @@ def main():
                     segments, _info = model.transcribe(
                         audio_path, language='en', beam_size=1, temperature=0,
                         condition_on_previous_text=False, vad_filter=True,
+                        vad_parameters={'threshold': 0.35},
                     )
                     text = ' '.join(segment.text.strip() for segment in segments).strip()
                 finally:
