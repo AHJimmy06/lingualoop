@@ -11,6 +11,7 @@ import {
   LanguagePracticeClientError,
   type LanguagePracticeTurnResponse,
   type SessionDetail,
+  type TurnTranscriptProgress,
 } from './language-practice-client';
 import { anchorTimer, projectRemainingMs, type TimerAnchor } from './live-session-state';
 import { LiveTurnController } from './react-live-turn';
@@ -46,6 +47,9 @@ export function LivePracticeView() {
   const [playbackError, setPlaybackError] = useState('');
   const [clock, setClock] = useState({ now: 0, anchor: null as TimerAnchor | null });
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [messageEntry, setMessageEntry] = useState<{ sessionId: string; sequence: number } | null>(null);
+  const [provisional, setProvisional] = useState<(TurnTranscriptProgress & { sessionId: string }) | null>(null);
+  const progressRequest = useRef<object | null>(null);
   const audioElement = useRef<HTMLAudioElement>(null);
   const conversationHistoryRef = useRef<HTMLOListElement>(null);
   const sessionRef = useRef(session);
@@ -67,6 +71,12 @@ export function LivePracticeView() {
   const singleResponse = session?.activity?.mode === 'single-response';
   const active = session?.status === 'ACTIVE' && (remainingMs > 0 || recorderBusy);
   const latestTurn = session?.turns[session.turns.length - 1];
+  const liveTranscript = provisional?.sessionId === sessionId && provisional.clientTurnId === turnController.pending?.clientTurnId
+    ? provisional.transcript : null;
+  useEffect(() => {
+    const history = conversationHistoryRef.current;
+    if (liveTranscript && history) history.scrollTop = history.scrollHeight;
+  }, [liveTranscript]);
   useEffect(() => {
     const history = conversationHistoryRef.current;
     // Scroll this panel only; never steal keyboard focus or move the whole page.
@@ -122,6 +132,7 @@ export function LivePracticeView() {
     setFinishing(false);
     setRecorderBusy(false);
     setLearnerSpeaking(false);
+    setProvisional(null);
     audioPlayback.current?.clear();
     finishInFlight.current = false;
     setAudioUrl(null);
@@ -132,6 +143,7 @@ export function LivePracticeView() {
     navigatingToCompletion.current = false;
     void loadSession();
     return () => {
+      progressRequest.current = null;
       audioElement.current?.pause();
       audioPlayback.current?.clear();
       audioController.current.clear();
@@ -195,8 +207,20 @@ export function LivePracticeView() {
     setSubmitting(true);
     setTurnStatus(automatic ? 'Sending your recorded turn…' : 'Checking the same recorded turn…');
     setError('');
-    const result = await controller.check(requestedSessionId, (id, blob, clientTurnId) => client.submitTurn(id, blob, clientTurnId));
-    if (controllerRef.current !== controller) return;
+    setProvisional(null);
+    const request = {};
+    progressRequest.current = request;
+    const result = await controller.check(requestedSessionId, (id, blob, clientTurnId) => {
+      const onTranscript = automatic && !singleResponse ? (progress: TurnTranscriptProgress) => {
+        if (progressRequest.current !== request || controllerRef.current !== controller || progress.clientTurnId !== controller.pending?.clientTurnId) return;
+        setProvisional({ ...progress, sessionId: id });
+        setTurnStatus('');
+      } : undefined;
+      return onTranscript ? client.submitTurn(id, blob, clientTurnId, onTranscript) : client.submitTurn(id, blob, clientTurnId);
+    });
+    if (progressRequest.current !== request || controllerRef.current !== controller) return;
+    progressRequest.current = null;
+    setProvisional(null);
     setSubmitting(false);
     setPending(controller.pending !== null);
     if (result.kind === 'processing') {
@@ -223,6 +247,7 @@ export function LivePracticeView() {
         const nextUrl = audioController.current.replace(response);
         setAudioUrl(nextUrl);
         setPlaybackError('');
+        setMessageEntry({ sessionId: requestedSessionId, sequence: response.sequence });
       }
       if (response.session.status === 'EXPIRED' || response.session.status === 'COMPLETED') navigateToCompletion(requestedSessionId);
     } else if (result.kind === 'repeat') {
@@ -380,7 +405,7 @@ export function LivePracticeView() {
             </div>
           </div>
           <ol ref={conversationHistoryRef} tabIndex={0} aria-label="Conversation history" className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain pr-2">
-              {session.turns.map((turn, index) => <li key={turn.sequence} className="min-w-0">
+              {session.turns.map((turn, index) => <li key={turn.sequence} className="min-w-0 motion-safe:data-[practice-message-entry=true]:animate-in motion-safe:data-[practice-message-entry=true]:fade-in motion-safe:data-[practice-message-entry=true]:slide-in-from-bottom-2 motion-safe:data-[practice-message-entry=true]:duration-300" data-practice-message-entry={messageEntry?.sessionId === sessionId && messageEntry.sequence === turn.sequence ? true : undefined}>
                 <p className="mb-3 text-xs font-medium text-muted-foreground">Turn {turn.sequence}</p>
                 <MessageGroup className="gap-3">
                   <Message align="end">
@@ -391,6 +416,23 @@ export function LivePracticeView() {
                   </Message>
                 </MessageGroup>
               </li>)}
+              {liveTranscript && <li className="min-w-0">
+                <MessageGroup className="gap-3">
+                  <Message align="end" className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2">
+                    <MessageContent className="min-w-0 max-w-prose [overflow-wrap:anywhere]"><MessageHeader>You</MessageHeader><Bubble variant="tinted"><BubbleContent>{liveTranscript}</BubbleContent></Bubble></MessageContent>
+                  </Message>
+                  <Message align="start">
+                    <MessageContent><MessageHeader>Conversation partner</MessageHeader><Bubble variant="secondary"><BubbleContent>
+                      <span role="status" className="sr-only">Conversation partner is responding</span>
+                      <span aria-hidden="true" className="inline-flex gap-1.5">
+                        <span className="size-2 rounded-full bg-current motion-safe:animate-pulse" />
+                        <span className="size-2 rounded-full bg-current motion-safe:animate-pulse [animation-delay:150ms]" />
+                        <span className="size-2 rounded-full bg-current motion-safe:animate-pulse [animation-delay:300ms]" />
+                      </span>
+                    </BubbleContent></Bubble></MessageContent>
+                  </Message>
+                </MessageGroup>
+              </li>}
             </ol>
         <section className="mt-4 grid min-w-0 shrink-0 justify-items-center gap-3 border-t pt-4 pb-1" aria-label="Voice turn controls">
           {!turnController.pending && !active && <p className="max-w-md text-center text-sm leading-6 text-muted-foreground">This session has expired. You can no longer record a new turn.</p>}

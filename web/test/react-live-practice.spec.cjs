@@ -21,7 +21,7 @@ const React = require('react');
 const Module = require('node:module');
 
 // Execute the view with deterministic hooks; no effects, media, timers or API calls.
-function renderLiveSession(session, remainingMs = 60000) {
+function renderLiveSession(session, remainingMs = 60000, submitTurn) {
   const state = [session, false];
   let cursor = 0;
   let memoCursor = 0;
@@ -51,7 +51,7 @@ function renderLiveSession(session, remainingMs = 60000) {
     if (request === 'react') return hooks;
     if (request === 'react-router-dom') return { useParams: () => ({ sessionId: 'session-a' }), useNavigate: () => () => {}, Link: 'a' };
     if (request === '../../auth-session') return { authSession: {} };
-    if (request === './language-practice-client') return { LanguagePracticeClient: class {} };
+    if (request === './language-practice-client') return { LanguagePracticeClient: class { submitTurn = submitTurn; } };
     if (request === './SessionPracticeImage') return { SessionPracticeImage: 'SessionPracticeImage' };
     if (request === './PracticeRecorder') return { PracticeRecorder: 'PracticeRecorder' };
     if (request.startsWith('../../components/ui/')) return Object.fromEntries(
@@ -150,6 +150,8 @@ test('desktop centers both panels together in the remaining viewport space', () 
 test('desktop scene matches conversation height and top alignment with empty or long history', () => {
   for (const turns of [[], session.turns, Array.from({ length: 20 }, (_, index) => ({ ...session.turns[0], sequence: index + 1 }))]) {
     const all = nodes(renderLiveSession({ ...session, turns }).render());
+    const savedHistory = all.find(node => node.props['aria-label'] === 'Conversation history');
+    assert.ok(nodes(savedHistory).every(node => !node.props['data-practice-message-entry']), 'loaded history starts without an entrance');
     const grid = all.find(node => node.props.className?.includes('md:grid-cols-'));
     const children = React.Children.toArray(grid.props.children);
     const sceneClasses = children[0].props.className.split(/\s+/);
@@ -318,6 +320,31 @@ test('conversation follows newest turn and updated reply by scrolling only the i
   assert.doesNotMatch(source, /scrollIntoView|window\.scrollTo|history\.focus/);
 });
 
+test('live chat shows the actual transcript before the reply and removes the interim bubbles after completion', async () => {
+  const complete = Promise.withResolvers();
+  const requests = [];
+  const h = renderLiveSession({ ...session, turns: [] }, 60000, (...args) => { requests.push(args); return complete.promise; });
+  const show = () => nodes(h.render());
+  show().find(node => node.type === 'PracticeRecorder').props.onRecorded(new Blob(['audio'], { type: 'audio/webm' }));
+  const [, , clientTurnId, transcript] = requests[0];
+  const hasText = (all, text) => all.some(node => node.props.children === text);
+  assert.equal(hasText(show(), 'Conversation partner is responding'), false);
+  assert.equal(typeof transcript, 'function');
+  transcript({ type: 'transcript', clientTurnId, turnId: 'turn-a', transcript: 'Actual recognized text' });
+  let all = show();
+  assert.equal(hasText(all, 'Actual recognized text'), true);
+  assert.equal(hasText(all, 'Conversation partner is responding'), true);
+  assert.equal(hasText(all, 'Final coach reply'), false);
+  const completed = { sequence: 1, transcript: 'Actual recognized text', assistantResponse: 'Final coach reply' };
+  complete.resolve({ ...completed, status: 'COMPLETED', session: { ...session, remainingMs: 59000, turns: [completed] } });
+  await new Promise(resolve => setImmediate(resolve));
+  all = show();
+  assert.equal(all.filter(node => node.props.children === 'Actual recognized text').length, 1);
+  assert.equal(hasText(all, 'Conversation partner is responding'), false);
+  assert.equal(hasText(all, 'Final coach reply'), true);
+  assert.equal(requests.length, 1);
+});
+
 test('conversation countdown warns in red and in text at twenty seconds, not before or after expiry', () => {
   for (const [remainingMs, warning] of [[20001, false], [20000, true], [1000, true], [0, false]]) {
     const all = nodes(renderLiveSession(session, remainingMs).render());
@@ -419,7 +446,28 @@ test('empty session offers exit and routes discarded responses to catalogue with
   const view = fs.readFileSync(viewPath, 'utf8');
   assert.match(view, /session\?\.turns.length === 0 \? 'Exit practice' : 'Finish practice'/);
   assert.match(view, /result.status === 'DISCARDED'[\s\S]*?navigate\('\/language-practice', \{ replace: true \}\);\s*return;/);
-  assert.match(view, /Exit practice — discard without a report/);
+  assert.match(view, /Exit practice ï¿½ discard without a report/);
+});
+
+
+test('a completed recording animates only its own message pair', async () => {
+  const saved = { sequence: 1, transcript: 'Saved question', assistantResponse: 'Saved answer' };
+  const incoming = { sequence: 2, transcript: 'New question', assistantResponse: 'New answer' };
+  const view = renderLiveSession({ ...session, turns: [saved] });
+  const recorder = nodes(view.render()).find(node => node.type === 'PracticeRecorder');
+  view.controller.check = async () => ({ kind: 'completed', response: {
+    sequence: 2, session: { ...session, remainingMs: 60000, turns: [saved, incoming] },
+  } });
+  recorder.props.onRecorded(new Blob(['synthetic speech']));
+  await new Promise(resolve => setImmediate(resolve));
+  const entries = () => nodes(view.render()).filter(node => node.type === 'li' && node.props['data-practice-message-entry']);
+  for (let i = 0; i < 2; i++) {
+    const animated = entries();
+    assert.equal(animated.length, 1);
+    assert.match(animated[0].props.className, /motion-safe:data-\[practice-message-entry=true\]:animate-in/, 'the new pair has a motion-safe entrance');
+    assert.deepEqual(nodes(animated[0]).filter(node => node.type === 'BubbleContent').map(node => node.props.children), ['New question', 'New answer']);
+    assert.equal(nodes(animated[0]).filter(node => node.type === 'Message').length, 2);
+  }
 });
 
 test('confirmed synthesis failure discards the old recording and allows a new ID', async () => {

@@ -185,7 +185,7 @@ export class AuthSession {
     try {
       const origin = globalThis.location?.origin ?? 'http://localhost';
       const pathname = new URL(value, origin).pathname;
-      return /^\/api\/language-practice\/sessions\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/turns$/i.test(pathname);
+      return /^\/api\/language-practice\/sessions\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/turns(?:\/stream)?$/i.test(pathname);
     } catch {
       return false;
     }

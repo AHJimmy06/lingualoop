@@ -1,5 +1,6 @@
 import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration'
 import type { AuthSession } from '../../auth-session'
+import { readTurnProgressFrames } from './turn-progress-stream'
 import { isValidSetup, hasSetupKeys, isPracticeDifficulty, hasResponseDifficulty, parseCoverage, parsePractice, validateCreatePractice, validatePracticeImage, MAX_PRACTICE_IMAGE_BYTES } from './practice-contract'
 export const LANGUAGE_PRACTICE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export const LANGUAGE_PRACTICE_DURATIONS = [5, 10, 15] as const
@@ -54,6 +55,7 @@ export type SessionDetail = {
   turnInProgress: false
   turns: SessionTurn[]
 }
+export type TurnTranscriptProgress = { type: 'transcript'; turnId: string; clientTurnId: string; transcript: string }
 export type LanguagePracticeTurnResponse = {
   id: string
   clientTurnId: string
@@ -420,7 +422,7 @@ export class LanguagePracticeClient {
     return parseSession(await this.readJson(response))
   }
 
-  async submitTurn(sessionId: string, audio: Blob, clientTurnId: string): Promise<LanguagePracticeTurnResponse> {
+  async submitTurn(sessionId: string, audio: Blob, clientTurnId: string, onTranscript?: (progress: TurnTranscriptProgress) => void): Promise<LanguagePracticeTurnResponse> {
     this.validateUuid(sessionId)
     this.validateUuid(clientTurnId)
     if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_UPLOAD_BYTES || !ACCEPTED_AUDIO_TYPES.has(audio.type)) {
@@ -430,7 +432,8 @@ export class LanguagePracticeClient {
     const extension = audio.type.includes('ogg') ? 'ogg' : audio.type.includes('wav') ? 'wav' : audio.type.includes('mp4') ? 'mp4' : 'webm'
     form.append('audio', audio, `turn.${extension}`)
     form.append('clientTurnId', clientTurnId)
-    const response = await this.session.postLanguagePractice(`/api/language-practice/sessions/${sessionId}/turns`, form)
+    const path = `/api/language-practice/sessions/${sessionId}/turns${onTranscript ? '/stream' : ''}`
+    const response = await this.session.postLanguagePractice(path, form)
     if (!response) throw new LanguagePracticeClientError('unavailable')
     if (!response.ok) {
       if (response.status === 503) {
@@ -441,9 +444,35 @@ export class LanguagePracticeClient {
       }
       throw responseError(response.status)
     }
+    if (onTranscript) return this.readTurnProgress(response, sessionId, clientTurnId, onTranscript)
     const result = parseTurn(await this.readJson(response))
     if (result.clientTurnId !== clientTurnId) throw new LanguagePracticeClientError('invalid-response')
     return result
+  }
+
+  private async readTurnProgress(response: Response, sessionId: string, clientTurnId: string, onTranscript: (progress: TurnTranscriptProgress) => void): Promise<LanguagePracticeTurnResponse> {
+    let turnId: string | undefined
+    try {
+      for await (const frame of readTurnProgressFrames(response)) {
+        if (!isRecord(frame)) break
+        if (frame.type === 'transcript' && hasExactKeys(frame, ['type', 'turnId', 'clientTurnId', 'transcript'])) {
+          if (turnId || frame.clientTurnId !== clientTurnId || !isUuid(frame.turnId) || !boundedText(frame.transcript, MAX_TURN_TRANSCRIPT_LENGTH)) break
+          turnId = frame.turnId
+          onTranscript({ type: 'transcript', turnId, clientTurnId, transcript: frame.transcript })
+        } else if (frame.type === 'result' && hasExactKeys(frame, ['type', 'result'])) {
+          const result = parseTurn(frame.result)
+          if (result.clientTurnId !== clientTurnId || result.session.id !== sessionId || (turnId && result.id !== turnId)) break
+          return result
+        } else if (frame.type === 'error' && hasExactKeys(frame, Object.hasOwn(frame, 'code') ? ['type', 'status', 'code'] : ['type', 'status']) &&
+          typeof frame.status === 'number' && Number.isInteger(frame.status) && frame.status >= 400 && frame.status < 600) {
+          if (frame.status === 503 && frame.code === 'repeat_response') throw new LanguagePracticeClientError('repeat-response', 503)
+          throw responseError(frame.status)
+        } else break
+      }
+    } catch (cause) {
+      if (cause instanceof LanguagePracticeClientError) throw cause
+    }
+    throw new LanguagePracticeClientError('invalid-response', response.status)
   }
 
   async finishSession(sessionId: string): Promise<FinishSessionResponse> {
