@@ -143,9 +143,9 @@ function readOptionalCookie(header: unknown, expectedName: string): string | und
     if (equals <= 0) throw new Error();
     const name = segment.slice(0, equals);
     const value = segment.slice(equals + 1);
-    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || !COOKIE_VALUE_PATTERN.test(value)) throw new Error();
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) throw new Error();
     if (name === expectedName) {
-      if (found !== undefined) throw new Error();
+      if (found !== undefined || !COOKIE_VALUE_PATTERN.test(value)) throw new Error();
       found = value;
     }
   }

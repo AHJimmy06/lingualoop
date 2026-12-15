@@ -140,3 +140,29 @@ test('refresh cookie parsing requires one syntactically valid target cookie', ()
     assert.throws(() => p.readRefreshCredential(header), (error) => error.message === 'Google login could not be completed.');
   }
 });
+
+
+test('accepts a valid Google or Microsoft state alongside unrelated localhost cookies', async () => {
+  const state = 'A'.repeat(43);
+  for (const name of ['lingualoop-oauth-state', 'lingualoop-microsoft-oauth-state']) {
+    const seen = [];
+    const p = policy({ stateCookieName: name, consumeState: async value => seen.push(value) });
+    const target = p.stateCookie(state).split(';', 1)[0];
+    await p.consumeCallbackState(`other-empty=; ${target}; other-mode=theme:dark`, state);
+    assert.deepEqual(seen, [state]);
+    await assert.rejects(p.consumeCallbackState(`${target}; other-empty=; ${target}`, state), GoogleBrowserPolicyError);
+    assert.deepEqual(seen, [state]);
+  }
+});
+
+test('refresh and logout read only their own cookie value', () => {
+  const p = policy();
+  const blob = `${'a'.repeat(36)}.${'B'.repeat(43)}`;
+  const target = `__Host-lingualoop-refresh=${blob}`;
+  const unrelated = 'other-empty=; other-mode=theme:dark';
+  assert.equal(p.readRefreshCredential(`${unrelated}; ${target}`), blob);
+  assert.equal(p.readOptionalRefreshCredential(`${target}; ${unrelated}`), blob);
+  assert.equal(p.readOptionalRefreshCredential(unrelated), undefined);
+  assert.throws(() => p.readRefreshCredential(`${unrelated}; __Host-lingualoop-refresh=`), GoogleBrowserPolicyError);
+  assert.throws(() => p.readOptionalRefreshCredential(`${target}; ${unrelated}; ${target}`), GoogleBrowserPolicyError);
+});
