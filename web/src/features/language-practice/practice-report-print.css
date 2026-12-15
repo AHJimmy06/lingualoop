@@ -1,0 +1,74 @@
+@media print {
+  /* Remove app chrome and let the report use the full printable area. */
+  body:has([data-practice-report-print]) :not(:has([data-practice-report-print]), [data-practice-report-print], [data-practice-report-print] *) {
+    display: none !important;
+  }
+
+  body:has([data-practice-report-print]),
+  body :has([data-practice-report-print]),
+  main[data-practice-report-print] {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    animation: none !important;
+  }
+
+  [data-practice-report-print] {
+    color: black !important;
+  }
+
+  [data-practice-report-print] :is(nav, button, #report-export-hint) {
+    display: none !important;
+  }
+
+  /* Let tables and note sections paginate as normal document flow. */
+  [data-practice-report-print] :is(div, section):has(table),
+  [data-practice-report-print] div:has(> section) {
+    display: block;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  [data-practice-report-print] section {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem;
+    background: white;
+    box-shadow: none;
+  }
+
+  [data-practice-report-print] table {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  [data-practice-report-print] thead {
+    position: static !important;
+    display: table-header-group;
+  }
+
+  [data-practice-report-print] :is(th, td) {
+    padding: 0.4rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-practice-report-print] :is(p, li, th, td, a, span) {
+    color: inherit;
+  }
+
+  [data-practice-report-print] :is(h1, h2, summary) {
+    break-after: avoid;
+  }
+
+  [data-practice-report-print] details::details-content {
+    content-visibility: visible;
+  }
+}

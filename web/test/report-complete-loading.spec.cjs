@@ -12,7 +12,8 @@ for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (module, filename) 
 test('report route stays loading until complete and retries failures without exposing partial content', async t => {
   const savedLoad = Module._load;
   const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+  const printCalls = [];
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: Object.assign(new EventTarget(), { print: () => printCalls.push('print') }) });
   let index = 0;
   const hooks = [], effects = [], requests = [];
   const changed = (old, deps) => !old || deps.some((value, i) => value !== old.deps[i]);
@@ -42,12 +43,15 @@ test('report route stays loading until complete and retries failures without exp
   const render = () => { index = 0; const tree = PracticeReportView(); effects.splice(0).forEach(effect => effect()); return tree; };
   const flush = () => new Promise(resolve => setImmediate(resolve));
   t.after(() => { hooks.forEach(hook => hook?.cleanup?.()); Module._load = savedLoad; if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor); else delete globalThis.window; });
+  const exportButton = tree => nodes(tree).find(n => n.props?.children === 'Export to PDF');
   let tree = render();
+  assert.equal(exportButton(tree), undefined);
   assert.equal(requests.length, 1);
   assert.equal(nodes(tree).some(n => n.type === 'CompleteReport'), false);
   assert.equal(nodes(tree).some(n => n.props?.role === 'status'), true);
   requests[0].reject(new ClientError('unavailable')); await flush(); tree = render();
   assert.equal(nodes(tree).some(n => n.type === 'CompleteReport'), false, 'partial report must not be shown after support failure');
+  assert.equal(exportButton(tree), undefined);
   const retry = nodes(tree).find(n => n.type === 'button' && n.props.children === 'Try again');
   assert.ok(retry);
   retry.props.onClick(); render(); tree = render();
@@ -59,3 +63,8 @@ test('report route stays loading until complete and retries failures without exp
   assert.ok(content); assert.equal(content.props.learningSupport, result.learningSupport);
   assert.equal(nodes(tree).some(n => n.props?.role === 'status'), false);
 });
+  const download = exportButton(tree);
+  assert.ok(download);
+  download.props.onClick();
+  assert.deepEqual(printCalls, ['print']);
+  assert.equal(requests.length, 2, 'export must reuse the loaded report');

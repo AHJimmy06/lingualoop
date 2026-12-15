@@ -60,12 +60,16 @@ export function PracticeReportView() {
 
   const canRetry = errorKind !== null && errorKind !== 'conflict' && errorKind !== 'not-found' && errorKind !== 'invalid-input';
 
+  const canExport = !loading && report !== null && session !== null;
+
   return (
-    <main className="authenticated-page [overflow-wrap:anywhere]" aria-labelledby="report-title">
+    <main className="authenticated-page [overflow-wrap:anywhere]" aria-labelledby="report-title" data-practice-report-print={canExport ? '' : undefined}>
       <header className="mb-7 sm:mb-8">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Practice complete</p>
         <h1 id="report-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">Your practice report</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Review saved evidence from your session and choose what to practice next.</p>
+        {canExport && <button type="button" className="app-action mt-4" aria-describedby="report-export-hint" onClick={() => window.print()}>Export to PDF</button>}
+        {canExport && <p id="report-export-hint" className="mt-1 text-xs text-muted-foreground">Choose Save as PDF in the print dialog. Audio playback is not included.</p>}
       </header>
 
       {loading && <section className="rounded-xl border bg-card p-5 text-sm text-muted-foreground shadow-sm sm:p-7" role="status" aria-live="polite">Preparing your complete report...</section>}
