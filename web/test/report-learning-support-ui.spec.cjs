@@ -56,6 +56,12 @@ test('English support renders suggested wording with audio and evidence-linked a
   assert.doesNotMatch(html, /Saved wording · Español|Prepare English version/);
 });
 
+test('teacher printable details preserve saved wording and notes alongside enriched support', () => {
+  const { TeacherReportDetailsView } = require('../src/features/teacher/TeacherReportDetailsView.tsx');
+  const html = renderToStaticMarkup(React.createElement(TeacherReportDetailsView, { details: { report, session, learningSupport }, practiceTitle: 'Travel' }));
+  for (const phrase of ['Fui ayer.', 'Se usa pasado.', 'Comunica una experiencia.', 'Practica el pasado.', 'Use the past tense.', 'You described an experience.', 'Practise the past tense.', 'Where did you go?']) assert.ok(html.includes(phrase), phrase);
+});
+
 test('read-only saved report does not expose Spanish translation controls', () => {
   const html = render({ onLoadSupport() {} });
   assert.doesNotMatch(html, /Prepare English version/);

@@ -62,9 +62,9 @@ test('report route stays loading until complete and retries failures without exp
   const content = nodes(tree).find(n => n.type === 'CompleteReport');
   assert.ok(content); assert.equal(content.props.learningSupport, result.learningSupport);
   assert.equal(nodes(tree).some(n => n.props?.role === 'status'), false);
-});
   const download = exportButton(tree);
   assert.ok(download);
   download.props.onClick();
   assert.deepEqual(printCalls, ['print']);
   assert.equal(requests.length, 2, 'export must reuse the loaded report');
+});
