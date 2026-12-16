@@ -27,3 +27,10 @@ Push to `develop`, integrate into `main`, and wait for the `Publish LinguaLoop i
 Publishing images does not migrate or redeploy the server. Before starting the new API on an existing installation, back up the database and run migration 017 with the release image's migration CLI and the existing production database configuration. Do not change an already-applied migration checksum. The migration is additive and its local disposable-database tests also verify an unchanged rerun applies zero migrations.
 
 A real microphone acceptance test remains pending user availability; automated HTTP/STT simulations are not evidence of actual speech recognition or live paid model quality.
+
+## Conversation openings
+
+- In a newly created teacher Conversation activity, the app prepares one short tutor question from the activity title, role, setting, CEFR level, difficulty, and goals. It uses the configured conversation coach once during creation, without learner data. Disabled, slow, or unusable provider responses do not block saving the activity.
+- Students can read the question before choosing **Start speaking** and explicitly choose **Listen** to hear it through Piper. Existing activities without a saved question and default practices show a text starter instead. Audio is never automatic on entry; the server deadline and microphone still begin only with **Start speaking**.
+- The question is copied into the session as tutor context, separately from learner turns. It is not counted in the report or treated as a learner response. Single Response does not have a tutor opening.
+- Migration 018 adds the optional question to catalogue activities and session snapshots. Apply it before updating the API. The new web client opts in to the additive `openingQuestion` field with `opening=1` on catalogue and session reads; legacy reads and create responses retain their previous shapes.

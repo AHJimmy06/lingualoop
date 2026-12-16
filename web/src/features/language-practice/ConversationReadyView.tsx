@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authSession } from '../../auth-session';
+import { ConversationOpening } from './ConversationOpening';
 import { Button } from '../../components/ui/button';
 import { armFirstSpeakIntent } from './first-speak-intent';
 import {
@@ -51,6 +52,7 @@ export function ConversationReadyView() {
     {setup ? <section className="grid max-w-2xl gap-4 rounded-xl border bg-card p-5">
       <img className="aspect-video w-full rounded-lg object-cover" src={getPracticeScene(setup.topic).image} alt="" />
       <p>{setup.level} · {setup.durationMinutes} minutes</p>
+      <ConversationOpening />
       <p className="text-sm text-muted-foreground">Your timer starts when you choose Start speaking. If prompted, allow access to your microphone.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="button" className="w-fit" disabled={starting} onClick={() => void speak()}>{starting ? 'Starting conversation…' : 'Start speaking'}</Button>

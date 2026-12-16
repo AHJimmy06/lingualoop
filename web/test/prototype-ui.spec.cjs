@@ -422,3 +422,69 @@ test('student practice details omit teacher scenario fields while teacher review
   assert.match(source, /w-\[calc\(100%_-_2rem\)\]/);
   assert.match(source, /max-h-\[90svh\]/);
 });
+
+test('Conversation shows an opener or a starter before explicit session creation, never in Single Response', async () => {
+  const isOpening = node => node.type?.name === 'ConversationOpening';
+  const originalGet = LanguagePracticeClient.prototype.getPractice;
+  const originalStart = LanguagePracticeClient.prototype.createCustomSession;
+  const originalReadyState = readyState;
+  const originalRoute = routeParams;
+  const calls = [];
+  const question = 'What seems to be wrong with the item you bought?';
+  const practice = { id, title: 'Returning a faulty product', teacherId: id, teacherName: 'Teacher', hasImage: false,
+    setup: { level: 'B2', difficulty: 'medium', durationMinutes: 5, topic: 'everyday-conversation' },
+    parameters: [{ id, requirement: 'Describe the defect' }], openingQuestion: question };
+  LanguagePracticeClient.prototype.createCustomSession = input => { calls.push(input); return Promise.resolve({ id }); };
+  let screen;
+  try {
+    readyState = practice.setup;
+    screen = harness(ConversationReadyView);
+    assert.ok(find(screen.render(), isOpening));
+    screen.restore();
+    routeParams = { practiceId: id };
+    for (const mode of ['conversation', 'single-response']) {
+      LanguagePracticeClient.prototype.getPractice = async (requested, opening) => {
+        assert.equal(requested, id); assert.equal(opening, true);
+        return { ...practice, activity: { mode } };
+      };
+      screen = harness(CustomPracticeView);
+      screen.render(); await screen.effects();
+      const tree = screen.render();
+      const panels = nodes(tree).filter(isOpening);
+      assert.equal(panels.length, mode === 'conversation' ? 1 : 0);
+      if (panels.length) {
+        assert.equal(panels[0].props.question, question);
+        assert.equal(panels[0].props.goal, 'Describe the defect');
+      }
+      assert.deepEqual(calls, []);
+      screen.restore(); screen = undefined;
+    }
+  } finally {
+    screen?.restore(); quietRestore();
+  }
+  function quietRestore() {
+    readyState = originalReadyState; routeParams = originalRoute;
+    LanguagePracticeClient.prototype.getPractice = originalGet;
+    LanguagePracticeClient.prototype.createCustomSession = originalStart;
+  }
+});
+
+test('opening is text first, only Listen requests English audio, and a failed request leaves text usable', async () => {
+  const { ConversationOpening } = require('../src/features/language-practice/ConversationOpening.tsx');
+  const original = authSession.synthesize;
+  const requests = [];
+  authSession.synthesize = async (...args) => { requests.push(args); return { ok: false, error: 'unavailable' }; };
+  const question = 'How can I help you today?';
+  const screen = harness(() => ConversationOpening({ question }));
+  try {
+    const initial = screen.render();
+    assert.match(text(initial), /How can I help you today\?/);
+    assert.deepEqual(requests, []);
+    find(initial, node => text(node) === 'Listen').props.onClick();
+    await new Promise(done => setImmediate(done));
+    assert.deepEqual(requests, [['en', question]]);
+    const failed = screen.render();
+    assert.match(text(failed), /How can I help you today\?/);
+    assert.match(text(failed), /Audio is unavailable/);
+  } finally { screen.restore(); authSession.synthesize = original; }
+});

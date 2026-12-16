@@ -1,7 +1,7 @@
 import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration'
 import type { AuthSession } from '../../auth-session'
 import { readTurnProgressFrames } from './turn-progress-stream'
-import { isValidSetup, hasSetupKeys, isPracticeDifficulty, hasResponseDifficulty, parseCoverage, parsePractice, validateCreatePractice, validatePracticeImage, MAX_PRACTICE_IMAGE_BYTES, safeText } from './practice-contract'
+import { isValidSetup, hasSetupKeys, isPracticeDifficulty, hasResponseDifficulty, parseCoverage, parsePractice, isOpeningQuestion, validateCreatePractice, validatePracticeImage, MAX_PRACTICE_IMAGE_BYTES, safeText } from './practice-contract'
 export const LANGUAGE_PRACTICE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export const LANGUAGE_PRACTICE_DURATIONS = [5, 10, 15] as const
 export const LANGUAGE_PRACTICE_TOPICS = ['travel', 'work', 'studies', 'everyday-conversation'] as const
@@ -40,6 +40,7 @@ export type ParsedPracticeSetup = Omit<PracticeSetup, 'difficulty'> & { difficul
 export type SessionTurn = { sequence: number; transcript: string; assistantResponse: string; completedAt: string }
 export type FinishSessionResponse = { id: string; status: 'COMPLETED' | 'EXPIRED' | 'DISCARDED' }
 export type SessionDetail = {
+  openingQuestion?: string
   activity?: ActivityConfiguration
   conversationTheme?: string | null
   parameters?: { id: string; requirement: string }[]
@@ -82,6 +83,7 @@ export type ParameterCoverage = {
   explanation: string
 }
 export type TeacherPractice = {
+  openingQuestion?: string
   activity?: ActivityConfiguration;
   id: string; teacherId: string; teacherName: string; title: string; setup: ParsedPracticeSetup
   parameters: { id: string; requirement: string }[]; createdAt: string; hasImage: boolean
@@ -186,7 +188,7 @@ export function boundedText(value: unknown, maximum: number, allowEmpty = false)
 
 function parseSession(value: unknown): SessionDetail {
   if (!isRecord(value) || !hasSetupKeys(value, [
-    'id', 'status', 'level', 'topic', 'durationMinutes', 'startedAt', 'expiresAt', 'remainingMs', 'turnInProgress', 'turns', ...(Object.hasOwn(value, 'activity') ? ['activity'] : []), ...(Object.hasOwn(value, 'conversationTheme') ? ['conversationTheme'] : []), ...(Object.hasOwn(value, 'parameters') ? ['parameters'] : []),
+    'id', 'status', 'level', 'topic', 'durationMinutes', 'startedAt', 'expiresAt', 'remainingMs', 'turnInProgress', 'turns', ...(Object.hasOwn(value, 'activity') ? ['activity'] : []), ...(Object.hasOwn(value, 'conversationTheme') ? ['conversationTheme'] : []), ...(Object.hasOwn(value, 'parameters') ? ['parameters'] : []), ...(Object.hasOwn(value, 'openingQuestion') ? ['openingQuestion'] : []),
   ]) || !hasResponseDifficulty(value) || !isUuid(value.id) ||
       !LANGUAGE_PRACTICE_LEVELS.includes(value.level as LanguagePracticeLevel) ||
       !LANGUAGE_PRACTICE_TOPICS.includes(value.topic as LanguagePracticeTopic) ||
@@ -199,6 +201,9 @@ function parseSession(value: unknown): SessionDetail {
   }
   if (value.conversationTheme !== undefined && value.conversationTheme !== null && !boundedText(value.conversationTheme, 120)) throw new LanguagePracticeClientError('invalid-response')
   if (value.parameters !== undefined && (!Array.isArray(value.parameters) || value.parameters.length > 20 || value.parameters.some(p => !isRecord(p) || !hasExactKeys(p, ['id', 'requirement']) || !isUuid(p.id) || !boundedText(p.requirement, 500)))) throw new LanguagePracticeClientError('invalid-response')
+  const activity = value.activity === undefined ? undefined : parseActivityConfiguration(value.activity);
+  const openingQuestion = isOpeningQuestion(value.openingQuestion) ? value.openingQuestion : undefined;
+  if (Object.hasOwn(value, 'openingQuestion') && (!openingQuestion || activity?.mode === 'single-response')) throw new LanguagePracticeClientError('invalid-response');
   const turns = value.turns.map((turn): SessionTurn => {
     if (!isRecord(turn) || !hasExactKeys(turn, ['sequence', 'transcript', 'assistantResponse', 'completedAt']) ||
         typeof turn.sequence !== 'number' || !Number.isSafeInteger(turn.sequence) || turn.sequence < 1 ||
@@ -214,7 +219,8 @@ function parseSession(value: unknown): SessionDetail {
     }
   })
   return {
-    ...(value.activity === undefined ? {} : { activity: parseActivityConfiguration(value.activity) }),
+    ...(activity === undefined ? {} : { activity }),
+    ...(openingQuestion ? { openingQuestion } : {}),
     ...(value.conversationTheme === undefined ? {} : { conversationTheme: value.conversationTheme as string | null }),
     ...(value.parameters === undefined ? {} : { parameters: value.parameters as { id: string; requirement: string }[] }),
     id: value.id,
@@ -333,17 +339,17 @@ export function responseError(status: number): LanguagePracticeClientError {
 export class LanguagePracticeClient {
   constructor(private readonly session: AuthSession) {}
 
-  async listPractices(): Promise<TeacherPractice[]> {
-    const value = await this.getJson('/api/language-practice/practices')
+  async listPractices(includeOpening = false): Promise<TeacherPractice[]> {
+    const value = await this.getJson(`/api/language-practice/practices${includeOpening ? '?opening=1' : ''}`)
     if (!isRecord(value) || !hasExactKeys(value, ['practices']) || !Array.isArray(value.practices)) throw new LanguagePracticeClientError('invalid-response')
     const practices = value.practices.map(parsePractice)
     if (new Set(practices.map(item => item.id)).size !== practices.length) throw new LanguagePracticeClientError('invalid-response')
     return practices
   }
 
-  async getPractice(id: string): Promise<TeacherPractice> {
+  async getPractice(id: string, includeOpening = false): Promise<TeacherPractice> {
     this.validateUuid(id)
-    const practice = parsePractice(await this.getJson(`/api/language-practice/practices/${id}`))
+    const practice = parsePractice(await this.getJson(`/api/language-practice/practices/${id}${includeOpening ? '?opening=1' : ''}`))
     if (practice.id !== id) throw new LanguagePracticeClientError('invalid-response')
     return practice
   }
@@ -426,9 +432,9 @@ export class LanguagePracticeClient {
     return parseSession(await this.readJson(response))
   }
 
-  async getSession(sessionId: string): Promise<SessionDetail> {
+  async getSession(sessionId: string, includeOpening = false): Promise<SessionDetail> {
     this.validateUuid(sessionId)
-    const response = await this.session.getWithRefresh(`/api/language-practice/sessions/${sessionId}`)
+    const response = await this.session.getWithRefresh(`/api/language-practice/sessions/${sessionId}${includeOpening ? '?opening=1' : ''}`)
     if (!response) throw new LanguagePracticeClientError('unavailable')
     if (!response.ok) throw responseError(response.status)
     return parseSession(await this.readJson(response))

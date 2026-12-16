@@ -51,14 +51,18 @@ export function validateCreatePractice(value: unknown): asserts value is CreateP
     throw new LanguagePracticeClientError('invalid-input');
   }
 }
+export function isOpeningQuestion(value: unknown): value is string {
+  return safeText(value, 280) && value === value.trim() && /^[^?\x00-\x1f\x7f\u2028\u2029]+\?$/u.test(value) && !!value.slice(0, -1).trim();
+}
 export function parsePractice(value: unknown): TeacherPractice {
-  if (!isRecord(value) || !hasExactKeys(value, ['id', 'teacherId', 'teacherName', 'title', 'setup', 'parameters', 'createdAt', 'hasImage', ...(Object.hasOwn(value, 'activity') ? ['activity'] : [])]) || typeof value.hasImage !== 'boolean' ||
+  if (!isRecord(value) || !hasExactKeys(value, ['id', 'teacherId', 'teacherName', 'title', 'setup', 'parameters', 'createdAt', 'hasImage', ...(Object.hasOwn(value, 'activity') ? ['activity'] : []), ...(Object.hasOwn(value, 'openingQuestion') ? ['openingQuestion'] : [])]) || typeof value.hasImage !== 'boolean' ||
       !isUuid(value.id) || !isUuid(value.teacherId) || !safeText(value.teacherName, 120) || !isTimestamp(value.createdAt) || !safeText(value.title, 120) || !isValidResponseSetup(value.setup) ||
       !Array.isArray(value.parameters) || value.parameters.length < 1 || value.parameters.length > 20 ||
       !value.parameters.every(item => isRecord(item) && hasExactKeys(item, ['id', 'requirement']) && isUuid(item.id) && safeText(item.requirement, 500)) ||
       new Set(value.parameters.map(item => item.id)).size !== value.parameters.length) throw new LanguagePracticeClientError('invalid-response');
   let activity;
   try { activity = parseActivityConfiguration(value.activity); } catch { throw new LanguagePracticeClientError('invalid-response'); }
+  if (Object.hasOwn(value, 'openingQuestion') && (activity.mode === 'single-response' || !isOpeningQuestion(value.openingQuestion))) throw new LanguagePracticeClientError('invalid-response');
   const setup = value.setup as Record<string, unknown>;
   // Omitted historical difficulty is unknown; request defaults do not describe stored snapshots.
   return { ...value, ...(value.activity === undefined ? {} : { activity }), setup: { ...setup, difficulty: isPracticeDifficulty(setup.difficulty) ? setup.difficulty : null } as ParsedPracticeSetup } as TeacherPractice;

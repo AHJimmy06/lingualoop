@@ -101,7 +101,7 @@ export function LivePracticeView() {
     setError('');
     const requestedSessionId = sessionId;
     try {
-      const snapshot = await client.getSession(requestedSessionId);
+      const snapshot = await client.getSession(requestedSessionId, true);
       if (sessionIdRef.current !== requestedSessionId) return;
       setSession(snapshot);
       sessionRef.current = snapshot;
@@ -461,6 +461,9 @@ export function LivePracticeView() {
             </section>
           )}
           <ol ref={conversationHistoryRef} tabIndex={0} aria-label="Conversation history" className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain pr-2">
+              {session.openingQuestion && <li className="min-w-0" data-practice-tutor-opening>
+                <MessageContent className="min-w-0 max-w-prose [overflow-wrap:anywhere]"><MessageHeader>Conversation partner</MessageHeader><Bubble variant="secondary"><BubbleContent>{session.openingQuestion}</BubbleContent></Bubble></MessageContent>
+              </li>}
               {session.turns.map((turn, index) => <li key={turn.sequence} className="min-w-0 motion-safe:data-[practice-message-entry=true]:animate-in motion-safe:data-[practice-message-entry=true]:fade-in motion-safe:data-[practice-message-entry=true]:slide-in-from-bottom-2 motion-safe:data-[practice-message-entry=true]:duration-300" data-practice-message-entry={messageEntry?.sessionId === sessionId && messageEntry.sequence === turn.sequence ? true : undefined}>
                 <p className="mb-3 text-xs font-medium text-muted-foreground">Turn {turn.sequence}</p>
                 <MessageGroup className="gap-3">
