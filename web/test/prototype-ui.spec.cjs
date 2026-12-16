@@ -15,10 +15,11 @@ Module._resolveFilename = function (request, parent, isMain, options) {
 };
 const navigate = [];
 let readyState;
+let navigationType = "PUSH";
 let routeParams = {};
 const load = Module._load;
 Module._load = function (request, parent, isMain) {
-  if (request === 'react-router-dom') return { useNavigate: () => (destination, options) => { navigate.push(destination); if (destination === '/language-practice/ready') readyState = options.state; }, useLocation: () => ({ state: readyState }), Link: props => React.createElement('a', { href: props.to }, props.children), useParams: () => routeParams };
+  if (request === 'react-router-dom') return { useNavigate: () => (destination, options) => { navigate.push(destination); if (destination === '/language-practice/ready') readyState = options.state; }, useLocation: () => ({ state: readyState }), useNavigationType: () => navigationType, Link: props => React.createElement('a', { href: props.to }, props.children), useParams: () => routeParams };
   return load.call(this, request, parent, isMain);
 };
 const { authSession } = require('../src/auth-session.ts');
@@ -423,50 +424,80 @@ test('student practice details omit teacher scenario fields while teacher review
   assert.match(source, /max-h-\[90svh\]/);
 });
 
-test('Conversation shows an opener or a starter before explicit session creation, never in Single Response', async () => {
-  const isOpening = node => node.type?.name === 'ConversationOpening';
-  const originalGet = LanguagePracticeClient.prototype.getPractice;
-  const originalStart = LanguagePracticeClient.prototype.createCustomSession;
-  const originalReadyState = readyState;
-  const originalRoute = routeParams;
-  const calls = [];
+test('teacher Conversation opens the chat without creating a session or displaying the question in details', async () => {
   const question = 'What seems to be wrong with the item you bought?';
-  const practice = { id, title: 'Returning a faulty product', teacherId: id, teacherName: 'Teacher', hasImage: false,
+  const practice = { id, title: 'Returning a faulty product', teacherId: id, teacherName: 'Teacher', createdAt: date, hasImage: false,
     setup: { level: 'B2', difficulty: 'medium', durationMinutes: 5, topic: 'everyday-conversation' },
-    parameters: [{ id, requirement: 'Describe the defect' }], openingQuestion: question };
-  LanguagePracticeClient.prototype.createCustomSession = input => { calls.push(input); return Promise.resolve({ id }); };
+    parameters: [{ id, requirement: 'Describe the defect' }], activity: { mode: 'conversation', aiRole: '', location: '' }, openingQuestion: question };
+  const get = LanguagePracticeClient.prototype.getPractice;
+  const start = LanguagePracticeClient.prototype.createCustomSession;
+  const oldRoute = routeParams;
+  const oldReady = readyState;
+  const calls = [];
   let screen;
   try {
-    readyState = practice.setup;
-    screen = harness(ConversationReadyView);
-    assert.ok(find(screen.render(), isOpening));
-    screen.restore();
     routeParams = { practiceId: id };
-    for (const mode of ['conversation', 'single-response']) {
-      LanguagePracticeClient.prototype.getPractice = async (requested, opening) => {
-        assert.equal(requested, id); assert.equal(opening, true);
-        return { ...practice, activity: { mode } };
-      };
-      screen = harness(CustomPracticeView);
-      screen.render(); await screen.effects();
-      const tree = screen.render();
-      const panels = nodes(tree).filter(isOpening);
-      assert.equal(panels.length, mode === 'conversation' ? 1 : 0);
-      if (panels.length) {
-        assert.equal(panels[0].props.question, question);
-        assert.equal(panels[0].props.goal, 'Describe the defect');
-      }
-      assert.deepEqual(calls, []);
-      screen.restore(); screen = undefined;
-    }
+    LanguagePracticeClient.prototype.getPractice = async () => practice;
+    LanguagePracticeClient.prototype.createCustomSession = async input => { calls.push(input); return { id }; };
+    const card = PracticeCards({ practices: [practice] }).props.children[0];
+    screen = harness(() => card.type(card.props));
+    const cardDetails = screen.render();
+    assert.equal(nodes(cardDetails).filter(node => node.type?.name === 'ConversationOpening').length, 0);
+    find(cardDetails, node => text(node) === 'Open conversation').props.onClick();
+    assert.equal(navigate.at(-1), '/language-practice/ready');
+    assert.deepEqual(calls, []);
+    screen.restore();
+    screen = harness(CustomPracticeView);
+    screen.render(); await screen.effects();
+    const details = screen.render();
+    assert.equal(nodes(details).filter(node => node.type?.name === 'ConversationOpening').length, 0);
+    find(details, node => text(node) === 'Open conversation').props.onClick();
+    assert.equal(navigate.at(-1), '/language-practice/ready');
+    assert.deepEqual(calls, []);
+    screen.restore();
+    screen = harness(ConversationReadyView);
+    const chat = screen.render();
+    const history = find(chat, node => node.props['aria-label'] === 'Conversation history');
+    const opener = find(history, node => node.type?.name === 'ConversationOpening');
+    assert.equal(opener.props.question, question);
+    assert.equal(opener.props.autoPlay, true);
+    navigationType = 'POP';
+    assert.equal(find(screen.render(), node => node.type?.name === 'ConversationOpening').props.autoPlay, false);
+    assert.deepEqual(calls, []);
+    find(screen.render(), node => text(node) === 'Start speaking').props.onClick();
+    await new Promise(done => setImmediate(done));
+    assert.deepEqual(calls, [{ practiceId: id }]);
   } finally {
-    screen?.restore(); quietRestore();
+    screen?.restore(); routeParams = oldRoute; readyState = oldReady; navigationType = 'PUSH';
+    LanguagePracticeClient.prototype.getPractice = get; LanguagePracticeClient.prototype.createCustomSession = start;
   }
-  function quietRestore() {
-    readyState = originalReadyState; routeParams = originalRoute;
-    LanguagePracticeClient.prototype.getPractice = originalGet;
-    LanguagePracticeClient.prototype.createCustomSession = originalStart;
-  }
+});
+
+test('fresh chat plays its opener once without clicking Listen and stops on unmount', async () => {
+  const { ConversationOpening } = require('../src/features/language-practice/ConversationOpening.tsx');
+  const synthesize = authSession.synthesize;
+  const originalAudio = global.Audio;
+  const requests = [];
+  const playback = [];
+  const question = 'How can I help you today?';
+  let starting = false;
+  global.Audio = class {
+    async play() { playback.push('play'); }
+    pause() { playback.push('pause'); }
+  };
+  authSession.synthesize = async (...args) => { requests.push(args); return { ok: true, wav: new Blob(['test audio'], { type: 'audio/wav' }) }; };
+  const screen = harness(() => ConversationOpening({ question, autoPlay: true, disabled: starting }));
+  try {
+    assert.match(text(screen.render()), /How can I help you today?/);
+    assert.deepEqual(playback, []);
+    await screen.effects();
+    assert.deepEqual(requests, [['en', question]]);
+    assert.deepEqual(playback, ['play']);
+    starting = true;
+    screen.restartEffects(); screen.render(); await screen.effects();
+    assert.deepEqual(playback, ['play', 'pause']);
+    assert.deepEqual(requests, [['en', question]]);
+  } finally { screen.restore(); authSession.synthesize = synthesize; global.Audio = originalAudio; }
 });
 
 test('opening is text first, only Listen requests English audio, and a failed request leaves text usable', async () => {

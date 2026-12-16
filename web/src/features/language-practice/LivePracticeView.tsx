@@ -13,7 +13,7 @@ import {
   type SessionDetail,
   type TurnTranscriptProgress,
 } from './language-practice-client';
-import { anchorTimer, projectRemainingMs, type TimerAnchor } from './live-session-state';
+import { anchorTimer, fallbackConversationQuestion, projectRemainingMs, type TimerAnchor } from './live-session-state';
 import { LiveTurnController } from './react-live-turn';
 import { onRecordingActivity, ResponseAudioPlayback, ResponseAudioUrls } from './react-live-audio';
 import { PracticeRecorder } from './PracticeRecorder';
@@ -461,8 +461,8 @@ export function LivePracticeView() {
             </section>
           )}
           <ol ref={conversationHistoryRef} tabIndex={0} aria-label="Conversation history" className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto overscroll-contain pr-2">
-              {session.openingQuestion && <li className="min-w-0" data-practice-tutor-opening>
-                <MessageContent className="min-w-0 max-w-prose [overflow-wrap:anywhere]"><MessageHeader>Conversation partner</MessageHeader><Bubble variant="secondary"><BubbleContent>{session.openingQuestion}</BubbleContent></Bubble></MessageContent>
+              {(session.openingQuestion || location.state?.fallbackOpening === true) && <li className="min-w-0" data-practice-tutor-opening>
+                <MessageContent className="min-w-0 max-w-prose [overflow-wrap:anywhere]"><MessageHeader>Conversation partner</MessageHeader><Bubble variant="secondary"><BubbleContent>{session.openingQuestion ?? fallbackConversationQuestion}</BubbleContent></Bubble></MessageContent>
               </li>}
               {session.turns.map((turn, index) => <li key={turn.sequence} className="min-w-0 motion-safe:data-[practice-message-entry=true]:animate-in motion-safe:data-[practice-message-entry=true]:fade-in motion-safe:data-[practice-message-entry=true]:slide-in-from-bottom-2 motion-safe:data-[practice-message-entry=true]:duration-300" data-practice-message-entry={messageEntry?.sessionId === sessionId && messageEntry.sequence === turn.sequence ? true : undefined}>
                 <p className="mb-3 text-xs font-medium text-muted-foreground">Turn {turn.sequence}</p>

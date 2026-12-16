@@ -11,3 +11,5 @@ export function projectRemainingMs(anchor: TimerAnchor, monotonicNow: number): n
   const elapsed = Number.isFinite(monotonicNow) ? Math.max(0, monotonicNow - anchor.monotonicAt) : 0
   return Math.max(0, anchor.remainingMs - elapsed)
 }
+
+export const fallbackConversationQuestion = 'What would you like to share about this topic?';
