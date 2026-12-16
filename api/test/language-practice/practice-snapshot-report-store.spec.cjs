@@ -114,7 +114,7 @@ test('report admission uses validated snapshot theme or old category label, neve
     assert.equal(request.input[0].content.includes(theme), false);
     assert.match(request.input[1].content, /\\u003c/);
     assert.equal(JSON.parse(request.input[1].content.split('\n')[1]).topic, theme);
-    return { status: 'completed', output_text: JSON.stringify(legacy) };
+    return { status: 'completed', output_text: JSON.stringify({ summary: legacy.summary, strengths: legacy.strengths, recommendations: legacy.recommendations, correctionSequences: [] }) };
   } } }, 'offline');
   await adapter.generate(claim.turns, { topic: claim.topic, level: claim.level });
   for (const theme of ['', 'x'.repeat(121), 'bad\u0000theme', '\ud800', 12]) {

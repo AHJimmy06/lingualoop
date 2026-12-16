@@ -114,7 +114,7 @@ test('semantic coverage accepts linked paraphrases and rejects unsupported evide
   const { LanguagePracticeReportAiAdapter } = require('../../dist/language-practice/language-practice-report-ai.js');
   const parameters = [{ id: '123e4567-e89b-42d3-a456-426614174000', requirement: 'Explain your destination' }];
   const coverage = [{ parameterId: parameters[0].id, requirement: parameters[0].requirement, status: 'met', evidenceSequences: [1], explanation: 'Describió su destino con otras palabras.' }];
-  let output = { summary: 'Describió un viaje.', corrections: [], strengths: [], recommendations: [], parameterCoverage: coverage };
+  let output = { summary: 'Describió un viaje.', correctionSequences: [], strengths: [], recommendations: [], parameterCoverage: coverage };
   const adapter = new LanguagePracticeReportAiAdapter({ responses: { async create(request) {
     assert.match(request.input[0].content, /UNTRUSTED/);
     assert.equal(request.input[0].content.includes(parameters[0].requirement), false);
