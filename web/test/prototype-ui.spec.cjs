@@ -519,3 +519,25 @@ test('opening is text first, only Listen requests English audio, and a failed re
     assert.match(text(failed), /Audio is unavailable/);
   } finally { screen.restore(); authSession.synthesize = original; }
 });
+
+test('successful opening autoplay does not offer fallback Listen', async () => {
+  const { ConversationOpening } = require('../src/features/language-practice/ConversationOpening.tsx');
+  const originalAudio = global.Audio;
+  const originalSynthesize = authSession.synthesize;
+  const plays = [];
+  global.Audio = class {
+    async play() { plays.push(this); }
+    pause() {}
+  };
+  authSession.synthesize = async () => ({ ok: true, wav: new Blob(['synthetic'], { type: 'audio/wav' }) });
+  const screen = harness(() => ConversationOpening({ question: 'What would you like to share about this topic?', autoPlay: true }));
+  try {
+    screen.render();
+    await screen.effects();
+    assert.equal(plays.length, 1);
+    plays[0].onended();
+    assert.ok(!nodes(screen.render()).some(node => node.props.onClick && text(node) === 'Listen'), 'Listen is still actionable after successful autoplay');
+  } finally {
+    screen.restore(); global.Audio = originalAudio; authSession.synthesize = originalSynthesize;
+  }
+});
