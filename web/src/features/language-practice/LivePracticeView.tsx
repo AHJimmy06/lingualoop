@@ -226,21 +226,21 @@ export function LivePracticeView() {
     setProvisional(null);
     setSubmitting(false);
     setPending(controller.pending !== null);
-    if (result.kind === 'processing') {
+    if (result.kind === 'processing' || result.kind === 'completed' || result.kind === 'failed') {
       const response = result.response as LanguagePracticeTurnResponse;
-      setSession(response.session);
-      sessionRef.current = response.session;
+      // Turn replies retain their legacy shape; only the session GET negotiates the immutable opener.
+      const previous = sessionRef.current;
+      const openingQuestion = previous?.id === response.session.id ? previous.openingQuestion : undefined;
+      const snapshot = openingQuestion ? { ...response.session, openingQuestion } : response.session;
+      setSession(snapshot);
+      sessionRef.current = snapshot;
       const now = performance.now();
-      setClock({ now, anchor: anchorTimer(response.session.remainingMs, now) });
-      expiryCheckRequested.current = response.session.status !== 'ACTIVE' || response.session.remainingMs === 0;
-      setTurnStatus('Your response is still on its way. Check again shortly.');
-    } else if (result.kind === 'completed' || result.kind === 'failed') {
-      const response = result.response as LanguagePracticeTurnResponse;
-      setSession(response.session);
-      sessionRef.current = response.session;
-      const now = performance.now();
-      setClock({ now, anchor: anchorTimer(response.session.remainingMs, now) });
-      expiryCheckRequested.current = response.session.status !== 'ACTIVE' || response.session.remainingMs === 0;
+      setClock({ now, anchor: anchorTimer(snapshot.remainingMs, now) });
+      expiryCheckRequested.current = snapshot.status !== 'ACTIVE' || snapshot.remainingMs === 0;
+      if (result.kind === 'processing') {
+        setTurnStatus('Your response is still on its way. Check again shortly.');
+        return;
+      }
       if (result.kind === 'failed') {
         setTurnStatus('This response could not be completed. Please record a new response if time remains.');
         audioController.current.clear();

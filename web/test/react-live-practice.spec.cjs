@@ -323,7 +323,8 @@ test('conversation follows newest turn and updated reply by scrolling only the i
 test('live chat shows the actual transcript before the reply and removes the interim bubbles after completion', async () => {
   const complete = Promise.withResolvers();
   const requests = [];
-  const h = renderLiveSession({ ...session, turns: [] }, 60000, (...args) => { requests.push(args); return complete.promise; });
+  const openingQuestion = 'Where would you like to travel?';
+  const h = renderLiveSession({ ...session, openingQuestion, turns: [] }, 60000, (...args) => { requests.push(args); return complete.promise; });
   const show = () => nodes(h.render());
   show().find(node => node.type === 'PracticeRecorder').props.onRecorded(new Blob(['audio'], { type: 'audio/webm' }));
   const [, , clientTurnId, transcript] = requests[0];
@@ -342,6 +343,7 @@ test('live chat shows the actual transcript before the reply and removes the int
   assert.equal(all.filter(node => node.props.children === 'Actual recognized text').length, 1);
   assert.equal(hasText(all, 'Conversation partner is responding'), false);
   assert.equal(hasText(all, 'Final coach reply'), true);
+  assert.equal(hasText(all, openingQuestion), true);
   assert.equal(requests.length, 1);
 });
 

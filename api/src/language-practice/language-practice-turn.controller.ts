@@ -13,6 +13,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { omitOpeningQuestion } from './conversation-opening';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { ServerResponse } from 'node:http';
 const { memoryStorage } = require('multer') as { memoryStorage: () => unknown };
@@ -150,7 +151,7 @@ export class LanguagePracticeTurnController {
     const session = await this.sessions.getSession(ownerId, sessionId);
     if (!session) throw new Error('Session detail unavailable.');
     const turns = await this.turns.listCompletedTurns(ownerId, sessionId);
-    return { ...session, turns };
+    return { ...omitOpeningQuestion(session), turns };
   }
 }
 

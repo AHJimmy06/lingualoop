@@ -34,7 +34,7 @@ async function createServer(t, overrides = {}) {
         async getSession(owner, id) {
           calls.session.push({ owner, id });
           if (overrides.sessionFailure) throw new Error('SECRET response session sentinel');
-          return owner === ownerId && id === sessionId ? row : null;
+          return owner === ownerId && id === sessionId ? { ...row, openingQuestion: 'Where would you like to travel?' } : null;
         },
       } },
       { provide: LANGUAGE_PRACTICE_TURN_STORE, useValue: { async listCompletedTurns(owner, id) {
