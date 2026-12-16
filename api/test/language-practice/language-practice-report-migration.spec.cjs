@@ -51,7 +51,7 @@ test('migration 010 adds report claims without changing existing report behavior
       user: 'postgres', password: DISPOSABLE_PASSWORD, connectionTimeoutMillis: 1_000,
     };
     client = await waitForPostgres(config);
-    assert.equal(await runLinguaLoopMigrations(client, MIGRATIONS_DIR), 17);
+    assert.equal(await runLinguaLoopMigrations(client, MIGRATIONS_DIR), 18);
     await client.end();
     client = new Client(config);
     await client.connect();

@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, Optional, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, Optional, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { omitOpeningQuestion } from './conversation-opening';
 import { ConfiguredVerifiedRequestGuard } from '../auth/google-auth.providers';
 import { RoleGuard, Roles } from '../auth/role.guard';
 import {
@@ -181,7 +182,7 @@ export class LanguagePracticeSessionController {
       let custom;
       try { custom = await this.sessions.createCustomSession(request.verifiedIdentity.ownerId, setup.practiceId); } catch { throw new HttpException('Language practice session is unavailable.', 503); }
       if (!custom) throw new HttpException('Not found.', 404);
-      return { ...custom, turns: [] };
+      return { ...omitOpeningQuestion(custom), turns: [] };
     }
     let difficulty;
     try { difficulty = inputPracticeDifficulty(setup); } catch { throw new BadRequestException('Invalid session setup.'); }
@@ -201,7 +202,7 @@ export class LanguagePracticeSessionController {
   }
 
   @Get('sessions/:sessionId')
-  async getSession(@Param('sessionId') sessionId: string, @Req() request: VerifiedRequest) {
+  async getSession(@Param('sessionId') sessionId: string, @Req() request: VerifiedRequest, @Query('opening') opening?: string) {
     if (!UUID_PATTERN.test(sessionId)) throw new HttpException('Invalid session identifier.', 400);
     if (!request.verifiedIdentity || typeof request.verifiedIdentity.ownerId !== 'string') {
       throw new HttpException('Authentication service unavailable.', 503);
@@ -219,7 +220,7 @@ export class LanguagePracticeSessionController {
     } catch {
       throw new HttpException('Language practice session is unavailable.', 503);
     }
-    return { ...session, turns };
+    return { ...(opening === '1' ? session : omitOpeningQuestion(session)), turns };
   }
 
   @Get('sessions/:sessionId/image')

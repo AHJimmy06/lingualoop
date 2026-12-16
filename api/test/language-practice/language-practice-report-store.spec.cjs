@@ -62,7 +62,7 @@ test('report store is owner-scoped, deterministic, immutable, and closes stale l
       password: PASSWORD, connectionTimeoutMillis: 1_000,
     };
     client = await waitForPostgres(config);
-    assert.equal(await runLinguaLoopMigrations(client, MIGRATIONS_DIR), 17);
+    assert.equal(await runLinguaLoopMigrations(client, MIGRATIONS_DIR), 18);
     await client.end();
     client = new Client(config);
     await client.connect();

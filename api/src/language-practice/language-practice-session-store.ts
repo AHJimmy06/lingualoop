@@ -1,3 +1,4 @@
+import { parseConversationOpening } from './conversation-opening';
 import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration';
 import type { QueryExecutor, QueryResult } from '../auth/identity-store';
 import { parsePracticeParameters, type PracticeParameter } from './practice-catalogue';
@@ -42,6 +43,7 @@ export interface LanguagePracticeSetup {
 }
 
 export interface LanguagePracticeSession {
+  openingQuestion?: string;
   activity?: ActivityConfiguration;
   conversationTheme?: string | null;
   parameters?: PracticeParameter[];
@@ -82,7 +84,7 @@ const CREATE_SESSION_SQL = `
     duration_minutes * 60000 AS "remainingMs"
 `;
 const FIND_SESSION_SQL = `
-  SELECT id, activity_snapshot AS activity, conversation_theme_snapshot AS "conversationTheme", parameters_snapshot AS parameters,
+  SELECT id, activity_snapshot AS activity, conversation_opener AS "openingQuestion", conversation_theme_snapshot AS "conversationTheme", parameters_snapshot AS parameters,
     CASE WHEN status = 'COMPLETED' THEN status
       WHEN expires_at <= NOW() THEN 'EXPIRED' ELSE status END AS status,
     level, topic, difficulty,
@@ -136,8 +138,10 @@ function session(value: unknown): LanguagePracticeSession {
   if (typeof row.remainingMs !== 'number' || !Number.isSafeInteger(row.remainingMs) || row.remainingMs < 0) {
     throw new LanguagePracticeSessionStoreError();
   }
+  const openingQuestion = parseConversationOpening(row.openingQuestion);
   return {
     id: row.id,
+    ...(openingQuestion ? { openingQuestion } : {}),
     ...(row.conversationTheme === undefined ? {} : { conversationTheme: parseConversationTheme(row.conversationTheme) }),
     ...(row.parameters === undefined ? {} : { parameters: parsePracticeParameters(row.parameters) }),
     ...(row.activity === undefined ? {} : { activity: parseActivityConfiguration(row.activity) }),
@@ -227,10 +231,10 @@ export class LanguagePracticeSessionStore {
     try {
       const result = rows(await this.executor.query(`
         INSERT INTO lingualoop_language_practice_sessions
-          (owner_id, level, topic, duration_minutes, started_at, expires_at, practice_id, parameters_snapshot, conversation_theme_snapshot, difficulty, activity_snapshot)
-        SELECT $1::uuid, level, topic, duration_minutes, NOW(), NOW() + CASE WHEN activity->>'mode' = 'single-response' THEN INTERVAL '24 hours' ELSE duration_minutes * INTERVAL '1 minute' END, id, parameters, conversation_theme, difficulty, activity
+          (owner_id, level, topic, duration_minutes, started_at, expires_at, practice_id, parameters_snapshot, conversation_theme_snapshot, difficulty, activity_snapshot, conversation_opener)
+        SELECT $1::uuid, level, topic, duration_minutes, NOW(), NOW() + CASE WHEN activity->>'mode' = 'single-response' THEN INTERVAL '24 hours' ELSE duration_minutes * INTERVAL '1 minute' END, id, parameters, conversation_theme, difficulty, activity, conversation_opener
         FROM lingualoop_practices WHERE id = $2::uuid
-        RETURNING id, status, level, topic, difficulty, conversation_theme_snapshot AS "conversationTheme", parameters_snapshot AS parameters, activity_snapshot AS activity, duration_minutes AS "durationMinutes",
+        RETURNING id, status, level, topic, difficulty, conversation_theme_snapshot AS "conversationTheme", parameters_snapshot AS parameters, activity_snapshot AS activity, conversation_opener AS "openingQuestion", duration_minutes AS "durationMinutes",
           started_at AS "startedAt", expires_at AS "expiresAt", CASE WHEN activity_snapshot->>'mode' = 'single-response' THEN 86400000 ELSE duration_minutes * 60000 END AS "remainingMs"
       `, [ownerId, practiceId]), 0, 1);
       return result.length ? session(result[0]) : null;
@@ -238,15 +242,16 @@ export class LanguagePracticeSessionStore {
   }
 
   /** Owned durable snapshot, including nullable difficulty. No catalogue lookup. */
-  async getOwnedSnapshot(ownerId: string, sessionId: string): Promise<{ level: LanguagePracticeLevel; topic: LanguagePracticeTopic; difficulty: PracticeDifficulty | null; conversationTheme: string | null; parameters: PracticeParameter[]; activity?: ActivityConfiguration } | null> {
+  async getOwnedSnapshot(ownerId: string, sessionId: string): Promise<{ level: LanguagePracticeLevel; topic: LanguagePracticeTopic; difficulty: PracticeDifficulty | null; conversationTheme: string | null; parameters: PracticeParameter[]; activity?: ActivityConfiguration; openingQuestion?: string } | null> {
     uuid(ownerId);
     uuid(sessionId);
     try {
-      const result = rows(await this.executor.query(`SELECT level, topic, difficulty, parameters_snapshot, conversation_theme_snapshot, activity_snapshot FROM lingualoop_language_practice_sessions WHERE owner_id = $1::uuid AND id = $2::uuid AND status = 'ACTIVE' AND expires_at > clock_timestamp() - INTERVAL '12 minutes'`, [ownerId, sessionId]), 0, 1);
+      const result = rows(await this.executor.query(`SELECT level, topic, difficulty, parameters_snapshot, conversation_theme_snapshot, activity_snapshot, conversation_opener FROM lingualoop_language_practice_sessions WHERE owner_id = $1::uuid AND id = $2::uuid AND status = 'ACTIVE' AND expires_at > clock_timestamp() - INTERVAL '12 minutes'`, [ownerId, sessionId]), 0, 1);
       if (!result.length) return null;
       const row = result[0] as Record<string, unknown>;
       if (!(LANGUAGE_PRACTICE_LEVELS as readonly unknown[]).includes(row.level) || !(LANGUAGE_PRACTICE_TOPICS as readonly unknown[]).includes(row.topic)) throw new TypeError();
-      return { level: row.level as LanguagePracticeLevel, topic: row.topic as LanguagePracticeTopic, difficulty: parsePracticeDifficulty(row.difficulty), conversationTheme: parseConversationTheme(row.conversation_theme_snapshot), parameters: parsePracticeParameters(row.parameters_snapshot), ...(row.activity_snapshot === undefined ? {} : { activity: parseActivityConfiguration(row.activity_snapshot) }) };
+      const openingQuestion = parseConversationOpening(row.conversation_opener);
+      return { ...(openingQuestion ? { openingQuestion } : {}), level: row.level as LanguagePracticeLevel, topic: row.topic as LanguagePracticeTopic, difficulty: parsePracticeDifficulty(row.difficulty), conversationTheme: parseConversationTheme(row.conversation_theme_snapshot), parameters: parsePracticeParameters(row.parameters_snapshot), ...(row.activity_snapshot === undefined ? {} : { activity: parseActivityConfiguration(row.activity_snapshot) }) };
     } catch { throw new LanguagePracticeSessionStoreError(); }
   }
 

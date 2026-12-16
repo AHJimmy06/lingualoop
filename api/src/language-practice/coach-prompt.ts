@@ -1,3 +1,4 @@
+import { parseConversationOpening } from './conversation-opening'
 import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration';
 import { parsePracticeParameters, type PracticeParameter } from './practice-catalogue'
 import { parsePracticeDifficulty, type PracticeDifficulty } from './language-practice-session-store'
@@ -15,6 +16,7 @@ export type CoachPromptInput = {
   }
   level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
   difficulty?: PracticeDifficulty | null
+  openingQuestion?: string
   transcript: string
   history: CoachHistoryMessage[]
   activity?: ActivityConfiguration
@@ -87,6 +89,7 @@ function validateInput(input: CoachPromptInput): void {
     throw new TypeError('level must be a CEFR level from A1 through C2')
   }
   assertBoundedString(input.transcript, 'transcript', COACH_PROMPT_LIMITS.transcript)
+  if (input.openingQuestion !== undefined && !parseConversationOpening(input.openingQuestion)) throw new TypeError('Invalid tutor opening question')
   if (!Array.isArray(input.history) || input.history.length > COACH_PROMPT_LIMITS.historyEntries) {
     throw new TypeError(`history must contain at most ${COACH_PROMPT_LIMITS.historyEntries} entries`)
   }
@@ -137,6 +140,7 @@ export function buildCoachPromptMessages(
     'Respond to greetings, introductions and connection checks before discussing the practice topic. If the learner asks a question, answer it rather than replying with another question. Acknowledge their message without claiming to have verified microphone quality, pronunciation or audio that you have not received.',
     'Example of conversational style for a travel practice: learner says "Hello, can you hear me?"; assistantResponse could be "Hi, I got your message! It is nice to meet you. We can take our time and chat about travel. Is there a place you would like to visit?" This illustrates a warm acknowledgement and a gentle transition, not a fixed script to repeat.',
     'Example of developing the learner’s idea: learner says "I want to visit Japan because I love the food."; assistantResponse could be "That sounds like a delicious reason to travel! Japan has so many different food traditions, from small ramen shops to busy street markets. Trying a local dish can make a trip feel special. What would you like to try first?" Use the actual learner details and adapt the language to their CEFR level; do not copy this example mechanically.',
+    ...(input.openingQuestion ? ['tutorOpening is your own earlier question, not learner speech. Use it to understand the answer; never use it as evidence of learner performance.'] : []),
     'Use history to build on the learner’s details and remember what has already been discussed. Allow small talk and brief detours; return to the practice topic gently when appropriate. Do not force the topic into every reply or invent personal experiences as real facts.',
     ...(difficulty === null ? [] : [
       taskConditions[difficulty],
@@ -154,6 +158,7 @@ export function buildCoachPromptMessages(
     conversationContext: { topic, source },
     activity: parseActivityConfiguration(input.activity),
     learnerTranscript: input.transcript,
+    ...(input.openingQuestion ? { tutorOpening: { role: 'assistant', question: input.openingQuestion } } : {}),
     ...(input.parameters?.length ? { practiceParameters: input.parameters } : {}),
     conversationHistory: input.history.map((item) =>
       item.role === 'user'

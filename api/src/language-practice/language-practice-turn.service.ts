@@ -41,6 +41,7 @@ export interface PracticeTurnStore {
 }
 
 export interface OwnedPracticeContext {
+  openingQuestion?: string;
   difficulty: PracticeDifficulty | null;
   level: LanguagePracticeLevel;
   topic: LanguagePracticeTopic;
@@ -169,6 +170,7 @@ export class LanguagePracticeTurnService {
         difficulty: context.difficulty,
         transcript,
         history,
+        ...(context.openingQuestion ? { openingQuestion: context.openingQuestion } : {}),
         ...(context.parameters?.length ? { parameters: context.parameters } : {}),
       });
       stage = 'tts';

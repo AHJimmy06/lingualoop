@@ -14,7 +14,7 @@ test('real PostgreSQL: context snapshot, single-response concurrency, automatic 
   const port=Number(docker(['port',container,'5432/tcp']).split(':').at(-1));
   const config={host:'127.0.0.1',port,user:'postgres',password:'disposable-activity-test',database:'postgres'};
   for(let i=0;i<60;i++){db=new Client(config);try{await db.connect();break;}catch{await db.end().catch(()=>{});db=null;await new Promise(r=>setTimeout(r,500));}}
-  assert.ok(db);const query=db.query.bind(db); db.query=async(...args)=>{try{return await query(...args);}catch(error){console.error('Disposable migration SQL failure:',error.message);throw error;}};assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')),17);
+  assert.ok(db);const query=db.query.bind(db); db.query=async(...args)=>{try{return await query(...args);}catch(error){console.error('Disposable migration SQL failure:',error.message);throw error;}};assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')), 18);
   db=new Client(config);await db.connect();assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')),0);
   db=new Client(config);await db.connect();
   const owner=randomUUID(),teacher=randomUUID(),other=randomUUID();
@@ -25,6 +25,23 @@ test('real PostgreSQL: context snapshot, single-response concurrency, automatic 
   const catalogue=new PracticeCatalogueStore(executor),sessions=new LanguagePracticeSessionStore(executor),turns=new LanguagePracticeTurnStore(executor);
   const compatible=await catalogue.create(teacher,{title:'Legacy caller without activity',setup:{level:'B2',durationMinutes:5},parameters:[{requirement:'Explain your opinion.'}]});
   assert.deepEqual(compatible.activity,{mode:'conversation',aiRole:'',location:''});
+  const openingQuestion = 'What seems to be wrong with the item you bought?';
+  const conversation = await new PracticeCatalogueStore(executor, async () => openingQuestion).create(teacher, {
+    title: 'Returning a faulty product', setup: { level: 'B2', durationMinutes: 5 },
+    parameters: [{ requirement: 'Describe the defect' }],
+    activity: { mode: 'conversation', aiRole: 'Shop assistant', location: 'Returns desk' },
+  });
+  const opened = await sessions.createCustomSession(owner, conversation.id);
+  assert.equal(opened.openingQuestion, openingQuestion);
+  assert.equal(opened.remainingMs, 300000);
+  await db.query('UPDATE lingualoop_practices SET conversation_opener = $2 WHERE id = $1',
+    [conversation.id, 'What did you bring in today?']);
+  assert.equal((await sessions.getSession(owner, opened.id)).openingQuestion, openingQuestion);
+  assert.equal((await sessions.getOwnedSnapshot(owner, opened.id)).openingQuestion, openingQuestion);
+  assert.equal(await sessions.getSession(other, opened.id), null);
+  assert.deepEqual(await turns.listCompletedTurns(owner, opened.id), []);
+  const firstConversationTurn = await turns.reserveTurn(owner, opened.id, randomUUID());
+  assert.equal(firstConversationTurn.turn.sequence, 1);
   const activity={mode:'single-response',aiRole:'A friend',location:'A wooded park'};
   const practice=await catalogue.create(teacher,{title:'Describe the scene',setup:{level:'B2',durationMinutes:5},parameters:[{requirement:'Explain what the friends might enjoy.'}],activity});
   const session=await sessions.createCustomSession(owner,practice.id);assert.deepEqual(session.activity,activity);assert.equal(session.remainingMs,86400000);

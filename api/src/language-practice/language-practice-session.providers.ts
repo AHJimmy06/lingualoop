@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { createConversationOpeningPreparer } from './conversation-opening.providers';
 import { PRACTICE_CATALOGUE_STORE, PracticeCatalogueStore } from './practice-catalogue';
 import { LINGUALOOP_QUERY_EXECUTOR } from '../db/postgres';
 import { LanguagePracticeReportStore } from './language-practice-report-store';
@@ -18,7 +19,8 @@ export const LANGUAGE_PRACTICE_SESSION_PROVIDERS: Provider[] = [
   {
     provide: PRACTICE_CATALOGUE_STORE,
     inject: [LINGUALOOP_QUERY_EXECUTOR],
-    useFactory: (executor: ConstructorParameters<typeof PracticeCatalogueStore>[0]) => new PracticeCatalogueStore(executor),
+    useFactory: (executor: ConstructorParameters<typeof PracticeCatalogueStore>[0]) =>
+      new PracticeCatalogueStore(executor, createConversationOpeningPreparer()),
   },
   {
     provide: LANGUAGE_PRACTICE_SESSION_STORE,

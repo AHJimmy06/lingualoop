@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, Param, Post, Req, Res, UseGuards, Header, UseInterceptors, UploadedFile, Injectable, Optional, type CallHandler, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, Inject, Param, Post, Query, Req, Res, UseGuards, Header, UseInterceptors, UploadedFile, Injectable, Optional, type CallHandler, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { omitOpeningQuestion } from './conversation-opening';
 import { FileInterceptor } from '@nestjs/platform-express';
 const { memoryStorage } = require('multer') as { memoryStorage: () => unknown };
 import { GOOGLE_BROWSER_POLICY, createGoogleBrowserPolicy } from '../auth/google-browser-policy';
@@ -80,7 +81,7 @@ export class PracticeCatalogueController {
         if (error instanceof PracticeImageBusyError) throw new HttpException('Practice image processing busy.', 429);
         throw new BadRequestException('Invalid practice input.');
       }
-      try { return await this.store.create(identity.ownerId, input, image); }
+      try { return omitOpeningQuestion(await this.store.create(identity.ownerId, input, image)); }
       catch { throw new HttpException('Practice catalogue unavailable.', 503); }
     } finally {
       // No original filenames, raw input buffers or base64 enter persistence/logs.
@@ -117,9 +118,9 @@ export class PracticeCatalogueController {
   }
 
   @Get()
-  async list(@Req() request: Request) {
+  async list(@Req() request: Request, @Query('opening') opening?: string) {
     const identity = this.identity(request);
-    try { return { practices: await this.store.list(identity.ownerId, identity.role) }; } catch { throw new HttpException('Practice catalogue unavailable.', 503); }
+    try { const items = await this.store.list(identity.ownerId, identity.role); return { practices: opening === '1' ? items : items.map(omitOpeningQuestion) }; } catch { throw new HttpException('Practice catalogue unavailable.', 503); }
   }
   @Get(':id/submissions')
   @Roles('teacher')
@@ -176,12 +177,12 @@ export class PracticeCatalogueController {
     response.end(result.bytes);
   }
   @Get(':id')
-  async detail(@Param('id') id: string, @Req() request: Request) {
+  async detail(@Param('id') id: string, @Req() request: Request, @Query('opening') opening?: string) {
     const identity = this.identity(request);
     if (!PRACTICE_UUID.test(id)) throw new HttpException('Not found.', 404);
     let result;
     try { result = await this.store.detail(identity.ownerId, identity.role, id); } catch { throw new HttpException('Practice catalogue unavailable.', 503); }
     if (!result) throw new HttpException('Not found.', 404);
-    return result;
+    return opening === '1' ? result : omitOpeningQuestion(result);
   }
 }

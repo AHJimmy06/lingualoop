@@ -39,7 +39,7 @@ test('custom creation atomically copies setup and ordered requirements, then use
     if (sql.includes('INSERT')) {
       assert.match(sql, /INSERT INTO[\s\S]*SELECT[\s\S]*FROM lingualoop_practices WHERE id = \$2::uuid/);
       assert.match(sql, /practice_id, parameters_snapshot, conversation_theme_snapshot/);
-      assert.match(sql, /id, parameters, conversation_theme, difficulty, activity\s+FROM/);
+      assert.match(sql, /id, parameters, conversation_theme, difficulty, activity, conversation_opener\s+FROM/);
       snapshot = structuredClone(catalogue);
       return { rows: [{ id: SESSION, status: 'ACTIVE', topic: snapshot.topic, level: snapshot.level, difficulty: snapshot.difficulty, durationMinutes: snapshot.durationMinutes, startedAt: '2026-01-01', expiresAt: '2026-01-01T00:05:00Z', remainingMs: 300000 }] };
     }
