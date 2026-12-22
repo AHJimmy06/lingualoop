@@ -7,6 +7,7 @@ for (const extension of ['.ts', '.tsx']) require.extensions[extension] = (module
 const resolve = Module._resolveFilename;
 Module._resolveFilename = function(request, parent, isMain, options) { return resolve.call(this, request.startsWith('@/') ? path.join(__dirname, '../src', request.slice(2)) : request, parent, isMain, options); };
 const test = require('node:test');
+require.extensions['.css'] = () => {};
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');

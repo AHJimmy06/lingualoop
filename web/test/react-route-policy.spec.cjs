@@ -14,6 +14,15 @@ require.extensions['.ts'] = (module, filename) => {
 
 const { resolveRoute } = require('../src/react-route-policy.ts');
 
+test('module authoring and module practice are isolated by role', () => {
+  for (const [path, allowedRole] of [['/teacher/modules', 'teacher'], ['/language-practice/modules', 'student']]) {
+    assert.deepEqual(resolveRoute(path, '', 'no-session'), { kind: 'redirect', to: '/login' });
+    for (const [role, home] of [['student', '/language-practice'], ['teacher', '/teacher'], ['admin', '/admin']]) {
+      assert.deepEqual(resolveRoute(path, '', 'authenticated', role), role === allowedRole ? { kind: 'render' } : { kind: 'redirect', to: home });
+    }
+  }
+});
+
 test('redirects unauthenticated root and unknown paths to login', () => {
   assert.deepEqual(resolveRoute('/', '', 'no-session'), { kind: 'redirect', to: '/login' });
   assert.deepEqual(resolveRoute('/missing', '', 'no-session'), { kind: 'redirect', to: '/login' });

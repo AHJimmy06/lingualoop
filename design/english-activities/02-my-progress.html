@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit 5 · My Progress · LinguaLoop</title>
+<style>
+:root {
+  --bg: oklch(0.992 0.004 205); --ink: oklch(0.19 0.025 235); --card: oklch(1 0 0);
+  --primary: oklch(0.48 0.105 184); --on-primary: oklch(0.99 0.004 190);
+  --accent: oklch(0.95 0.025 190); --on-accent: oklch(0.24 0.04 215);
+  --muted: oklch(0.965 0.012 205); --soft: oklch(0.49 0.025 225);
+  --line: oklch(0.91 0.014 205); --ring: oklch(0.62 0.09 184);
+  --sky: oklch(0.865 0.127 207.078); --blue: oklch(0.715 0.143 215.221);
+  --deep-blue: oklch(0.45 0.085 224.283); --radius: .625rem;
+  --round: calc(var(--radius) * 2.6); --inner: calc(var(--radius) * 1.8);
+  color: var(--ink); background: var(--bg); line-height: 1.5;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, dl, dd { margin: 0; }
+[hidden] { display: none !important; }
+.wrap { width: min(72rem, 100% - 3rem); margin-inline: auto; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+@supports (outline-color: color-mix(in oklab, white, black)) {
+  :focus-visible { outline-color: color-mix(in oklab, var(--ring) 55%, var(--primary)); }
+}
+.skip { position: absolute; left: 1rem; top: .5rem; z-index: 2; padding: .6rem 1rem; background: var(--card); color: var(--primary); border-radius: var(--radius); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+.top { border-bottom: 1px solid var(--line); background: var(--card); }
+.top .wrap, footer { display: flex; justify-content: space-between; align-items: center; gap: .55rem 1rem; flex-wrap: wrap; }
+.top .wrap { min-height: 4.25rem; padding-block: .55rem; }
+.brand { display: flex; align-items: center; gap: .65rem; font-size: 1.17rem; font-weight: 770; letter-spacing: -.045em; }
+.brand svg { width: 2.15rem; height: 2.15rem; padding: .25rem; border-radius: var(--radius); background: var(--accent); color: var(--primary); }
+.sample { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--line); padding: .23rem .65rem; border-radius: 2rem; font-weight: 650; font-size: .75rem; color: var(--soft); }
+.sample::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: var(--primary); }
+.hero { display: grid; grid-template-columns: 1.18fr 1fr; align-items: center; overflow: hidden; margin-block: 1.65rem 1rem; border-radius: var(--round); background: var(--primary); color: var(--on-primary); }
+.hero-copy { padding: 1.9rem 2.2rem; }
+.eyebrow { font-size: .7rem; font-weight: 780; letter-spacing: .13em; text-transform: uppercase; }
+.hero .eyebrow { color: var(--accent); }
+.hero h1 { font-size: clamp(2.45rem, 5.5vw, 4.2rem); font-weight: 780; line-height: 1.02; margin-block: .38rem .55rem; letter-spacing: -.067em; text-wrap: balance; }
+.hero p:last-child { max-width: 38ch; font-size: 1rem; }
+.hero-art { display: block; width: 100%; height: 100%; max-height: 14rem; }
+.overview { display: grid; grid-template-columns: 1.18fr 1fr; align-items: center; gap: 1rem 2.4rem; padding: 1.05rem 1.4rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--inner); }
+.completion-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .15rem .6rem; }
+.completion-head h2 { color: var(--primary); }
+.completion-head p { font-weight: 780; font-variant-numeric: tabular-nums; }
+progress { display: block; appearance: none; width: 100%; height: .45rem; margin-top: .62rem; border: 0; border-radius: 1rem; background: var(--line); color: var(--primary); accent-color: var(--primary); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--primary); border-radius: 1rem; }
+progress::-moz-progress-bar { background: var(--primary); border-radius: 1rem; }
+.unit-link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 1rem; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--primary); background: var(--card); font-size: .84rem; font-weight: 750; text-decoration: none; }
+.unit-link:hover { background: var(--accent); }
+.unit-link:not([hidden]) + .hero { margin-top: .55rem; }
+.hero.detail h1 { font-size: clamp(2rem, 4.6vw, 3.45rem); }
+.hero h1:focus-visible { outline-color: var(--on-primary); }
+.section-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; list-style: none; margin: 0; padding: 0; }
+.section-link { display: grid; grid-template-rows: auto 1fr auto; gap: .56rem; height: 100%; padding: .88rem .95rem; border: 1px solid var(--line); border-radius: var(--inner); color: inherit; background: var(--card); box-shadow: 0 .25rem 1rem color-mix(in oklab, var(--ink) 4%, transparent); text-decoration: none; transition: border-color 150ms ease, background-color 150ms ease; }
+.section-link:hover { border-color: var(--primary); background: var(--muted); }
+.section-number { justify-self: start; padding: .14rem .55rem; border-radius: 2rem; font-size: .76rem; font-weight: 780; color: var(--primary); background: var(--accent); }
+.section-link h3 { font-size: 1.06rem; line-height: 1.2; letter-spacing: -.025em; }
+.section-cue { margin-top: .3rem; color: var(--soft); font-size: .82rem; }
+.section-bottom { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .4rem; border-top: 1px solid var(--line); color: var(--primary); font-size: .8rem; font-weight: 740; }
+.section-arrow { font-size: 1.15rem; line-height: 1; }
+.empty { padding: .95rem 1rem; border: 1px solid var(--line); border-radius: var(--inner); background: var(--muted); color: var(--soft); font-size: .88rem; }
+.overview-note { border-inline-start: 1px solid var(--line); padding-inline-start: 1.25rem; color: var(--soft); font-size: .88rem; }
+.overview-note strong { color: var(--ink); }
+.records { margin-top: 1.6rem; }
+.records-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: .8rem 1rem; margin-bottom: .9rem; }
+.records h2 { font-size: 1.55rem; line-height: 1.2; letter-spacing: -.04em; }
+.count { color: var(--soft); font-size: .8rem; margin-top: .22rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .25rem; padding: .23rem; border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.4); background: var(--muted); }
+.filters button, summary { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.filters button { border: 1px solid transparent; min-height: 2.75rem; padding: .35rem .65rem; background: transparent; border-radius: var(--radius); font-size: .8rem; font-weight: 680; transition: background-color 150ms ease, border-color 150ms ease; }
+.filters button:hover { background: var(--card); }
+.filters button[aria-pressed="true"] { background: var(--accent); color: var(--primary); border-color: var(--primary); font-weight: 790; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .9rem; align-items: stretch; }
+.record { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--inner); background: var(--card); box-shadow: 0 .25rem 1rem color-mix(in oklab, var(--ink) 4%, transparent); }
+.thumb { display: grid; place-items: center; position: relative; height: 7.35rem; overflow: hidden; border-radius: var(--inner) var(--inner) 0 0; border-bottom: 1px solid var(--line); background: radial-gradient(ellipse at 52% 35%, var(--card), var(--accent) 80%); }
+.record[data-state="not-started"] .thumb { background: radial-gradient(ellipse at 52% 35%, var(--card), var(--muted) 82%); }
+.record[data-state="viewed"] .thumb { background: radial-gradient(ellipse at 52% 35%, var(--card), color-mix(in oklab, var(--sky) 27%, var(--muted)) 80%); }
+.thumb svg { width: 100%; height: 100%; position: absolute; inset: 0; }
+.record-copy { display: flex; flex: 1; flex-direction: column; padding: .92rem 1rem; }
+.record-copy .eyebrow { color: var(--soft); }
+.record h3 { font-size: 1.24rem; line-height: 1.2; letter-spacing: -.037em; margin-top: .16rem; }
+.description { color: var(--soft); font-size: .85rem; margin: .27rem 0 .72rem; }
+.state { display: inline-flex; width: fit-content; align-items: center; gap: .32rem; padding: .2rem .52rem; border: 1px solid var(--line); border-radius: 2rem; font-size: .75rem; font-weight: 755; }
+.state svg { width: .9rem; height: .9rem; flex: none; }
+.state.complete { background: var(--accent); color: var(--primary); }
+.state.waiting { background: var(--muted); color: var(--soft); }
+.state.viewed { background: color-mix(in oklab, var(--sky) 20%, var(--muted)); color: var(--deep-blue); }
+.result { padding-top: .85rem; }
+.result h4 { margin: 0 0 .32rem; color: var(--soft); }
+.metrics, .no-result { min-height: 4.35rem; padding: .54rem .62rem; background: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .28rem; }
+.metrics > div + div { border-inline-start: 1px solid var(--line); padding-inline-start: .44rem; }
+.metrics dt { color: var(--soft); font-size: .74rem; font-weight: 650; }
+.metrics dd { font-size: 1.47rem; font-weight: 780; line-height: 1.1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.metrics .best dd { color: var(--primary); }
+.no-result { display: grid; align-content: center; }
+.no-result strong { font-size: .95rem; }
+.no-result p { color: var(--soft); font-size: .78rem; }
+.history { margin-top: .32rem; }
+.history summary { min-height: 2.75rem; color: var(--primary); align-content: center; font-size: .8rem; font-weight: 745; padding-inline: .25rem; border-radius: var(--radius); }
+.history summary:hover { background: var(--muted); }
+.history ol { list-style: none; display: grid; gap: .25rem; padding: 0; margin: .1rem 0 .3rem; }
+.history li { display: flex; justify-content: space-between; gap: .4rem; padding: .28rem .48rem; border-radius: var(--radius); background: var(--muted); font-size: .79rem; }
+footer { padding-block: .95rem 1.45rem; color: var(--soft); font-size: .74rem; }
+@media (min-width: 49.01rem) {
+  .record .description { min-height: 3em; }
+}
+@media (max-width: 49rem) {
+  .wrap { width: min(100% - 2rem, 40rem); }
+  .cards { grid-template-columns: minmax(0,1fr); }
+  .section-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-copy { padding: 1.35rem; }
+  .hero-art { max-height: 12rem; }
+  .overview { gap: .84rem 1rem; padding: .85rem 1rem; }
+}
+@media (max-width: 36rem) {
+  .hero { grid-template-columns: 1fr; margin-top: 1rem; }
+  .hero-copy { padding-bottom: .2rem; }
+  .hero-art { height: 8rem; }
+  .overview { grid-template-columns: minmax(0,1fr); }
+  .overview-note { padding: .65rem 0 0; border-inline-start: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 29rem) { .section-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to progress</a>
+<header class="top">
+  <div class="wrap">
+    <span class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 13c-3-5-10-4-10 2v3c0 6 7 7 10 2l4-6c3-5 9-4 9 2v2c0 5-6 7-9 2L12 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>LinguaLoop</span>
+    <span class="sample">Sample data</span>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <a class="unit-link" id="back-to-unit" href="#unit-5" hidden>← Back to Unit 5</a>
+  <section class="hero" id="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="eyebrow" id="page-context">My Progress · Module</p>
+      <h1 id="page-title" tabindex="-1">Unit 5</h1>
+      <p id="page-description">See what you’ve finished across Unit 5, or open a section to see your activity results.</p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 470 210" fill="none" aria-hidden="true">
+      <path d="M18 150c73 51 81-96 157-105 67-8 92 123 166 109 44-8 61-62 108-49" stroke="var(--accent)" stroke-opacity=".6" stroke-width="1.6" stroke-dasharray="4 7" stroke-linecap="round"/>
+      <circle cx="269" cy="104" r="77" stroke="var(--accent)" stroke-opacity=".32"/>
+      <circle cx="269" cy="104" r="96" stroke="var(--accent)" stroke-opacity=".18"/>
+      <g transform="rotate(-10 238 106)">
+        <rect x="157" y="43" width="157" height="132" rx="16" fill="var(--sky)" stroke="var(--on-primary)" stroke-width="1.6"/>
+        <rect x="168" y="46" width="150" height="121" rx="13" fill="var(--accent)" stroke="var(--on-primary)" stroke-width="1.6"/>
+        <path d="M243 47v119" stroke="var(--primary)" stroke-opacity=".45" stroke-width="2"/>
+        <rect x="182" y="63" width="49" height="62" rx="7" fill="var(--card)"/>
+        <path d="M182 108l11-9 12 7 13-9 13 11v10a7 7 0 0 1-7 7h-35a7 7 0 0 1-7-7z" fill="var(--sky)"/>
+        <circle cx="206" cy="88" r="9" fill="var(--blue)"/>
+        <path d="M183 138h47m-47 9h32M272 77h30m-30 24h30m-30 24h22" stroke="var(--primary)" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="m254 76 3 3 6-7m-9 28 3 3 6-7" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="258" cy="124" r="4" stroke="var(--primary)" stroke-width="1.8"/>
+      </g>
+      <g transform="rotate(12 352 145)">
+        <ellipse cx="355" cy="176" rx="37" ry="7" fill="var(--sky)"/>
+        <path d="M374 139h10a9 9 0 0 1 0 18h-12" stroke="var(--on-primary)" stroke-width="3"/>
+        <path d="M329 134h47l-3 24a16 16 0 0 1-16 14h-9a16 16 0 0 1-16-14z" fill="var(--accent)" stroke="var(--on-primary)" stroke-width="1.6"/>
+        <ellipse cx="352.5" cy="134" rx="23.5" ry="5.5" fill="var(--sky)" stroke="var(--on-primary)" stroke-width="1.6"/>
+        <path d="M344 120c-6-8 7-9 1-18m13 15c-6-8 8-10 1-19" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <path d="M379 48h21m-10-10v21M98 102h14m-7-7v14" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="129" cy="134" r="4" fill="var(--sky)"/>
+    </svg>
+  </section>
+
+  <section class="overview" aria-labelledby="completion-title">
+    <div>
+      <div class="completion-head"><h2 class="eyebrow" id="completion-title">Unit completion</h2><p id="completion-count"></p></div>
+      <progress id="completion-bar" aria-labelledby="completion-title" value="0" max="1"></progress>
+    </div>
+    <p class="overview-note"><strong>Completion isn’t a score.</strong> Finished scored activities and watched videos both count. Scores stay with each activity.</p>
+  </section>
+
+  <section class="records" id="unit-view" aria-labelledby="sections-title">
+    <header class="records-head">
+      <div><h2 id="sections-title">Unit 5 sections</h2><p class="count" id="sections-count"></p></div>
+    </header>
+    <ul class="section-grid" id="section-list"></ul>
+  </section>
+
+  <section class="records" id="section-view" aria-labelledby="records-title" hidden>
+    <header class="records-head">
+      <div><h2 id="records-title">Activity records</h2><p class="count" id="record-count" role="status"></p></div>
+      <div class="filters" role="group" aria-label="Filter activity records">
+        <button type="button" data-filter="all" aria-pressed="true" aria-controls="records">All records</button>
+        <button type="button" data-filter="scored" aria-pressed="false" aria-controls="records">Scored</button>
+        <button type="button" data-filter="not-started" aria-pressed="false" aria-controls="records">Not started</button>
+        <button type="button" data-filter="viewed" aria-pressed="false" aria-controls="records">Viewed</button>
+      </div>
+    </header>
+    <div class="cards" id="records"></div>
+    <p class="empty" id="empty-records" hidden>No activity records match this filter.</p>
+  </section>
+  <noscript><p class="empty">Enable JavaScript to explore the sample progress records.</p></noscript>
+        <template id="card-scored">
+      <article class="record" data-state="scored">
+        <div class="thumb">
+          <svg viewBox="0 0 280 118" fill="none" aria-hidden="true">
+            <circle cx="153" cy="54" r="46" fill="var(--accent)"/><circle cx="153" cy="54" r="51" stroke="var(--primary)" stroke-opacity=".15"/>
+            <path d="M49 98h181M62 54h15m-20 10h12" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-opacity=".38"/>
+            <g stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7">
+              <circle cx="104" cy="75" r="18" fill="var(--card)" stroke="var(--deep-blue)"/><circle cx="175" cy="75" r="18" fill="var(--card)" stroke="var(--deep-blue)"/>
+              <path d="m104 75 20-24 19 24h-39m20-24h30l-11 24m32 0-13-34h-9m-34 10h13" stroke="var(--primary)"/>
+              <circle cx="143" cy="31" r="9" fill="var(--card)" stroke="var(--deep-blue)"/><path d="M132 29c1-10 18-12 22-2l-12 3z" fill="var(--blue)" stroke="var(--deep-blue)"/>
+              <path d="m138 40-12 13 13 8-5 12m6-32 11 9 12-4m-30 27h-6" stroke="var(--deep-blue)" stroke-width="4"/>
+            </g>
+            <path d="M208 35h16m-8-8v16" stroke="var(--primary)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="record-copy">
+          <p class="eyebrow"></p>
+          <h3></h3>
+          <p class="description"></p>
+          <p class="state complete"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.5 8 2.8 2.8 6.2-6.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Completed</p>
+          <div class="result">
+            <h4 class="eyebrow">Result</h4>
+            <dl class="metrics">
+              <div><dt>First score</dt><dd></dd></div>
+              <div class="best"><dt>Best score</dt><dd></dd></div>
+              <div><dt>Attempts</dt><dd></dd></div>
+            </dl>
+            <details class="history">
+              <summary>See attempt history</summary>
+              <ol></ol>
+            </details>
+          </div>
+        </div>
+      </article>
+    </template>
+
+      <template id="card-not-started">
+      <article class="record" data-state="not-started">
+        <div class="thumb">
+          <svg viewBox="0 0 280 118" fill="none" aria-hidden="true">
+            <circle cx="163" cy="53" r="41" fill="var(--accent)"/><circle cx="163" cy="53" r="46" stroke="var(--primary)" stroke-opacity=".15"/>
+            <path d="M65 97h149" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-opacity=".38"/>
+            <g stroke="var(--deep-blue)" stroke-width="2.4" stroke-linejoin="round">
+              <path d="M90 48h99v49H90z" fill="var(--card)"/><path d="M99 31h81l15 18H84z" fill="var(--blue)"/>
+              <path d="M105 60h33v21h-33zM149 60h25v37h-25z" fill="var(--accent)"/>
+              <path d="M122 60v21m-17-11h33m24 7h5" stroke-width="1.7" stroke-linecap="round"/>
+            </g>
+            <path d="m111 33-9 14m25-14-5 14m21-14v14m16-14 5 14m10-14 9 14" stroke="var(--card)" stroke-width="3"/>
+            <path d="M68 51h13m-6-6v12m126-24h16m-8-8v16" stroke="var(--primary)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="record-copy">
+          <p class="eyebrow"></p>
+          <h3></h3>
+          <p class="description"></p>
+          <p class="state waiting"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.8" stroke="currentColor" stroke-width="1.6"/></svg>Not started</p>
+          <div class="result">
+            <h4 class="eyebrow">Result</h4>
+            <div class="no-result"><strong>No result yet</strong><p>You haven’t tried this activity yet.</p></div>
+          </div>
+        </div>
+      </article>
+    </template>
+
+      <template id="card-viewed">
+      <article class="record" data-state="viewed">
+        <div class="thumb">
+          <svg viewBox="0 0 280 118" fill="none" aria-hidden="true">
+            <circle cx="153" cy="52" r="42" fill="var(--accent)"/><circle cx="153" cy="52" r="47" stroke="var(--deep-blue)" stroke-opacity=".17"/>
+            <path d="M65 97h149" stroke="var(--deep-blue)" stroke-width="2" stroke-linecap="round" stroke-opacity=".38"/>
+            <rect x="85" y="24" width="111" height="68" rx="10" fill="var(--card)" stroke="var(--deep-blue)" stroke-width="2.4"/>
+            <rect x="92" y="31" width="97" height="47" rx="5" fill="var(--sky)"/>
+            <path d="M92 65h97v8a5 5 0 0 1-5 5H97a5 5 0 0 1-5-5z" fill="var(--blue)"/>
+            <path d="M100 62h25v-7h13l7 7v10h-45z" fill="var(--card)" stroke="var(--deep-blue)" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="108" cy="73" r="3.5" fill="var(--deep-blue)"/><circle cx="136" cy="73" r="3.5" fill="var(--deep-blue)"/>
+            <circle cx="162" cy="52" r="15" fill="var(--primary)"/><path d="m158 45 10 7-10 7z" fill="var(--on-primary)"/>
+            <path d="M97 85h25m6 0h54" stroke="var(--deep-blue)" stroke-opacity=".65" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M209 37h17m-8-8v16M61 61h12m-6-6v12" stroke="var(--deep-blue)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="record-copy">
+          <p class="eyebrow"></p>
+          <h3></h3>
+          <p class="description"></p>
+          <p class="state viewed"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.8 8S4.2 4.3 8 4.3 14.2 8 14.2 8 11.8 11.7 8 11.7 1.8 8 1.8 8Z" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.55" fill="currentColor"/></svg>Viewed</p>
+          <div class="result">
+            <h4 class="eyebrow">Result</h4>
+            <div class="no-result"><strong>Not graded</strong><p>Watching counts as completion, not as a score.</p></div>
+          </div>
+        </div>
+      </article>
+    </template>
+</main>
+<footer class="wrap"><span>LinguaLoop <span aria-hidden="true">·</span> Everyday English</span><span>All examples are fictional.</span></footer>
+<script>
+  const sections = [
+    { id: '5.1', title: 'Have you ever…?', cue: 'Ask and answer questions about life experiences.', activities: [
+      { type: 'Activity · Writing', title: 'Look and write', description: 'Use “I’ve never…” or “I’ve already…” to write about taking a bike trip.', state: 'scored', attempts: [60, 90, 80] },
+      { type: 'Activity · Reading', title: 'Read and choose', description: 'Read a travel survey and match each person to an experience.', state: 'not-started' },
+      { type: 'Video · Listening', title: 'First-time adventures', description: 'Listen for “Have you ever…?” questions in a short conversation.', state: 'viewed' }
+    ] },
+    { id: '5.2', title: 'How long have you…?', cue: 'Talk about how long things have been true.', activities: [
+      { type: 'Activity · Grammar', title: 'For or since?', description: 'Choose “for” or “since” to complete sentences about hobbies and habits.', state: 'scored', attempts: [70, 90] },
+      { type: 'Activity · Writing', title: 'A timeline of hobbies', description: 'Use dates and durations to describe two hobbies you still enjoy.', state: 'not-started' }
+    ] },
+    { id: '5.3', title: 'Close friends', cue: 'Describe friendships and the things that keep them strong.', activities: [
+      { type: 'Activity · Reading', title: 'What makes a close friend?', description: 'Read two profiles and match each friend to the qualities they value.', state: 'scored', attempts: [80, 100] },
+      { type: 'Video · Listening', title: 'Friends across the miles', description: 'Listen to two friends explain how they stay in touch.', state: 'viewed' }
+    ] },
+    { id: '5.4', title: 'Speaking and Communication', cue: 'Keep a conversation about experiences going.', activities: [
+      { type: 'Video · Listening', title: 'From yes to a story', description: 'Hear how a speaker follows up on “Have you ever?” with “When did you…?”', state: 'viewed' },
+      { type: 'Activity · Speaking', title: 'The follow-up interview', description: 'Ask a partner about an experience and use two follow-up questions.', state: 'not-started' }
+    ] },
+    { id: '5.5', title: 'Entertainment and Culture', cue: 'Compare cultural events and share what you enjoy.', activities: [
+      { type: 'Activity · Reading', title: 'Choose a weekend event', description: 'Compare a concert, a museum visit, and a film screening using event listings.', state: 'scored', attempts: [75, 95] },
+      { type: 'Activity · Writing', title: 'Recommend a film', description: 'Write a short recommendation that explains who might enjoy the film and why.', state: 'not-started' }
+    ] },
+    { id: '5.6', title: 'Vacation experiences', cue: 'Talk about a trip and the moments you remember.', activities: [
+      { type: 'Activity · Writing', title: 'Postcard from the coast', description: 'Describe what you’ve done on a trip and give one detail about yesterday.', state: 'scored', attempts: [65, 85] },
+      { type: 'Video · Listening', title: 'A trip that didn’t go to plan', description: 'Listen for how two travelers handled an unexpected change.', state: 'viewed' }
+    ] },
+    { id: '5.7', title: 'Buying Advice', cue: 'Compare options and give a reason for what you recommend.', activities: [
+      { type: 'Activity · Reading', title: 'Pick the right backpack', description: 'Compare prices and features, then choose a bag for a weekend trip.', state: 'not-started' },
+      { type: 'Activity · Writing', title: 'Give a shopping tip', description: 'Use “should” to recommend a purchase and explain the trade-off.', state: 'not-started' }
+    ] },
+    { id: '5.8', title: 'Speaking and Communication', cue: 'Ask for advice and agree on a purchase together.', activities: [
+      { type: 'Activity · Speaking', title: 'Shop within a budget', description: 'Role-play choosing a gift, considering a suggestion, and agreeing on a final choice.', state: 'scored', attempts: [85] },
+      { type: 'Activity · Speaking', title: 'Explain your final choice', description: 'Tell a partner what you decided to buy and which alternative you ruled out.', state: 'not-started' }
+    ] }
+  ];
+  const get = (id) => document.getElementById(id);
+  const sectionList = get('section-list');
+  const records = get('records');
+  const filters = [...document.querySelectorAll('.filters button')];
+  const allActivities = sections.flatMap(section => section.activities);
+  const finishedCount = (activities) => activities.filter(activity => activity.state === 'scored' || activity.state === 'viewed').length;
+  const completionLabel = (activities) => `${finishedCount(activities)} of ${activities.length} finished`;
+  const sectionHash = (section) => `#section-${section.id}`;
+  let activeSection = null;
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  for (const section of sections) {
+    const item = element('li');
+    const link = element('a', '', 'section-link');
+    link.href = sectionHash(section);
+    link.id = `open-${section.id}`;
+    const copy = element('div');
+    copy.append(element('h3', section.title), element('p', section.cue, 'section-cue'));
+    const bottom = element('div', '', 'section-bottom');
+    const arrow = element('span', '→', 'section-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    bottom.append(element('span', completionLabel(section.activities)), arrow);
+    link.append(element('span', section.id, 'section-number'), copy, bottom);
+    item.append(link);
+    sectionList.append(item);
+  }
+  const fullSections = sections.filter(section => finishedCount(section.activities) === section.activities.length).length;
+  get('sections-count').textContent = `${sections.length} sections · ${fullSections} completed`;
+
+  function renderRecord(activity, section, index) {
+    const card = get(`card-${activity.state}`).content.firstElementChild.cloneNode(true);
+    const title = card.querySelector('h3');
+    title.textContent = activity.title;
+    title.id = `activity-${section.id}-${index + 1}`;
+    card.setAttribute('aria-labelledby', title.id);
+    card.querySelector('.eyebrow').textContent = activity.type;
+    card.querySelector('.description').textContent = activity.description;
+    if (activity.state === 'scored') {
+      const attempts = activity.attempts;
+      const best = Math.max(...attempts);
+      const bestIndex = attempts.indexOf(best);
+      const metrics = card.querySelectorAll('dd');
+      const history = card.querySelector('ol');
+      metrics[0].textContent = `${attempts[0]}%`;
+      metrics[1].textContent = `${best}%`;
+      metrics[2].textContent = attempts.length;
+      attempts.forEach((score, i) => {
+        const labels = [
+          i === 0 && 'First',
+          i === bestIndex && 'Best',
+          i === attempts.length - 1 && 'Most recent'
+        ].filter(Boolean);
+        const row = element('li');
+        row.append(element('span', [`Attempt ${i + 1}`, ...labels].join(' · ')), element('strong', `${score}%`));
+        history.append(row);
+      });
+    }
+    return card;
+  }
+
+  function applyFilter(filter) {
+    for (const button of filters) button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+    const cards = [...records.children];
+    for (const card of cards) card.hidden = filter !== 'all' && card.dataset.state !== filter;
+    const shown = cards.filter(card => !card.hidden).length;
+    get('record-count').textContent = filter === 'all' ? `Showing all ${shown} records` : `Showing ${shown} of ${cards.length} records`;
+    get('empty-records').hidden = shown > 0;
+  }
+
+  function renderView(moveFocus) {
+    const previous = activeSection;
+    activeSection = sections.find(section => sectionHash(section) === location.hash) || null;
+    const activities = activeSection ? activeSection.activities : allActivities;
+    get('unit-view').hidden = Boolean(activeSection);
+    get('section-view').hidden = !activeSection;
+    get('back-to-unit').hidden = !activeSection;
+    get('hero').classList.toggle('detail', Boolean(activeSection));
+    get('page-context').textContent = activeSection ? `My Progress · Unit 5 · Section ${activeSection.id}` : 'My Progress · Module';
+    get('page-title').textContent = activeSection ? activeSection.title : 'Unit 5';
+    get('page-description').textContent = activeSection ? activeSection.cue : 'See what you’ve finished across Unit 5, or open a section to see your activity results.';
+    document.title = activeSection ? `Section ${activeSection.id} · My Progress · LinguaLoop` : 'Unit 5 · My Progress · LinguaLoop';
+    get('completion-title').textContent = activeSection ? 'Section completion' : 'Unit completion';
+    get('completion-count').textContent = completionLabel(activities);
+    get('completion-bar').max = activities.length;
+    get('completion-bar').value = finishedCount(activities);
+    if (activeSection) {
+      records.replaceChildren(...activities.map((activity, index) => renderRecord(activity, activeSection, index)));
+      applyFilter('all');
+    } else {
+      records.replaceChildren();
+    }
+    if (moveFocus) (activeSection || !previous ? get('page-title') : get(`open-${previous.id}`)).focus();
+  }
+
+  for (const button of filters) button.addEventListener('click', () => {
+    if (button.getAttribute('aria-pressed') !== 'true') applyFilter(button.dataset.filter);
+  });
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#main') renderView(true);
+  });
+  document.querySelector('.skip').addEventListener('click', (event) => {
+    event.preventDefault();
+    get('main').focus();
+  });
+  renderView(false);
+</script>
+</body>
+</html>

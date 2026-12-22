@@ -16,11 +16,15 @@ const oldChecksums = [
   'b99bfcfcdad797fa035285d7489941d5e566e6dfadcee2603d27b15676cd5908',
   '68e1d037ef76bd36ca9807a6a0f12eab4c7b322e261144ff80753ee4c270815e',
 ];
-test('runner accepts additive 017 activity inventory; 001–012 checksums unchanged', async () => {
+test('runner accepts module revisions, objectives and retirement migrations; 001–012 checksums unchanged', async () => {
   const migrations = await loadMigrations(path.join(__dirname, '../../db/migrations'));
-  assert.equal(migrations.length, 17);
+  assert.equal(migrations.length, 22);
   assert.deepEqual(migrations.slice(0, 12).map(item => item.checksum), oldChecksums);
   assert.equal(migrations[11].name, '012_custom_practice_theme_image.sql');
   assert.equal(migrations[12].name, '013_practice_difficulty.sql');
   assert.equal(migrations[13].name, '014_external_identity_providers.sql');
+  assert.deepEqual(migrations.slice(-3).map(item => item.name), ['020_module_revisions.sql', '021_module_objective_practice.sql', '022_retire_module_look_write.sql']);
+  const revisions = migrations.find(item => item.name === '020_module_revisions.sql');
+  assert.match(revisions.sql, /ADD COLUMN revision_of UUID REFERENCES lingualoop_modules\(id\) ON DELETE RESTRICT/);
+  assert.match(revisions.sql, /CREATE UNIQUE INDEX lingualoop_modules_one_revision_idx[\s\S]+WHERE revision_of IS NOT NULL/);
 });

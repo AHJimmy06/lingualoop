@@ -1,5 +1,5 @@
 import { parseConversationOpening } from './conversation-opening'
-import { parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration';
+import { MODULE_SECTION_CONVERSATION_ROLE, parseActivityConfiguration, type ActivityConfiguration } from './activity-configuration';
 import { parsePracticeParameters, type PracticeParameter } from './practice-catalogue'
 import { parsePracticeDifficulty, type PracticeDifficulty } from './language-practice-session-store'
 
@@ -118,6 +118,7 @@ export function buildCoachPromptMessages(
 ): CoachPromptMessage[] {
   validateInput(input)
   const { targetLanguage, topic, source } = input.context
+  const sectionConversation = input.activity?.aiRole === MODULE_SECTION_CONVERSATION_ROLE
   const difficulty = parsePracticeDifficulty(input.difficulty === undefined ? null : input.difficulty)
   const taskConditions: Record<PracticeDifficulty, string> = {
     easy: 'Keep the conversation concrete and easy to answer. Offer bounded choices only when the learner needs help, never as a repeated quiz format.',
@@ -141,7 +142,9 @@ export function buildCoachPromptMessages(
     'Example of conversational style for a travel practice: learner says "Hello, can you hear me?"; assistantResponse could be "Hi, I got your message! It is nice to meet you. We can take our time and chat about travel. Is there a place you would like to visit?" This illustrates a warm acknowledgement and a gentle transition, not a fixed script to repeat.',
     'Example of developing the learner’s idea: learner says "I want to visit Japan because I love the food."; assistantResponse could be "That sounds like a delicious reason to travel! Japan has so many different food traditions, from small ramen shops to busy street markets. Trying a local dish can make a trip feel special. What would you like to try first?" Use the actual learner details and adapt the language to their CEFR level; do not copy this example mechanically.',
     ...(input.openingQuestion ? ['tutorOpening is your own earlier question, not learner speech. Use it to understand the answer; never use it as evidence of learner performance.'] : []),
-    'Use history to build on the learner’s details and remember what has already been discussed. Allow small talk and brief detours; return to the practice topic gently when appropriate. Do not force the topic into every reply or invent personal experiences as real facts.',
+    sectionConversation
+      ? 'This is a module section conversation. After a brief greeting, stay within the selected section scenario and its vocabulary and learning goals. Do not bring in other sections, unrelated facts, invented source details, or off-topic examples. If the learner goes outside this scope, briefly acknowledge and steer back. Cover the provided section material naturally across turns.'
+      : 'Use history to build on the learner’s details and remember what has already been discussed. Allow small talk and brief detours; return to the practice topic gently when appropriate. Do not force the topic into every reply or invent personal experiences as real facts.',
     ...(difficulty === null ? [] : [
       taskConditions[difficulty],
       `Keep these task conditions within the same target CEFR ${input.level} vocabulary and syntax; never move to the next CEFR level or equate task difficulty with proficiency.`,

@@ -234,6 +234,7 @@ export class LanguagePracticeSessionStore {
           (owner_id, level, topic, duration_minutes, started_at, expires_at, practice_id, parameters_snapshot, conversation_theme_snapshot, difficulty, activity_snapshot, conversation_opener)
         SELECT $1::uuid, level, topic, duration_minutes, NOW(), NOW() + CASE WHEN activity->>'mode' = 'single-response' THEN INTERVAL '24 hours' ELSE duration_minutes * INTERVAL '1 minute' END, id, parameters, conversation_theme, difficulty, activity, conversation_opener
         FROM lingualoop_practices WHERE id = $2::uuid
+          AND (module_id IS NULL OR EXISTS (SELECT 1 FROM lingualoop_modules m WHERE m.id = lingualoop_practices.module_id AND m.state = 'published'))
         RETURNING id, status, level, topic, difficulty, conversation_theme_snapshot AS "conversationTheme", parameters_snapshot AS parameters, activity_snapshot AS activity, conversation_opener AS "openingQuestion", duration_minutes AS "durationMinutes",
           started_at AS "startedAt", expires_at AS "expiresAt", CASE WHEN activity_snapshot->>'mode' = 'single-response' THEN 86400000 ELSE duration_minutes * 60000 END AS "remainingMs"
       `, [ownerId, practiceId]), 0, 1);

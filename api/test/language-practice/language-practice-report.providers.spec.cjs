@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
 const {
   createLanguagePracticeReportAiAdapter,
 } = require('../../dist/language-practice/language-practice-report.providers.js');
@@ -7,7 +8,9 @@ const { LanguagePracticeReportAiAdapter } = require('../../dist/language-practic
 
 const env = {
   LINGUALOOP_OPENAI_COACH_ENABLED: 'true',
-  LINGUALOOP_OPENAI_API_KEY_FILE: '/home/test/.local/share/lingualoop/coach.env',
+  LINGUALOOP_OPENAI_API_KEY_FILE: process.platform === 'win32'
+    ? resolve(process.env.LOCALAPPDATA, 'LinguaLoop', 'secrets', 'coach.env')
+    : '/home/test/.local/share/lingualoop/coach.env',
   LANGUAGE_PRACTICE_OPENAI_MODEL: 'gpt-5.6-luna',
 };
 const contents = 'OPENAI_API_KEY=test-key-not-a-real-credential\n';
@@ -66,13 +69,14 @@ test('returns undefined for missing or invalid configuration without reading or 
 
 test('returns undefined for unsafe or malformed key files without leaking key material', () => {
   for (const options of [
-    { inspectFile: () => ({ isFile: () => true, mode: 0o100644 }) },
+    { inspectFile: () => ({ isFile: () => true, mode: 0o100644 }), env: process.platform === 'win32'
+      ? { ...env, LINGUALOOP_OPENAI_API_KEY_FILE: resolve(process.env.LOCALAPPDATA, 'outside-coach.env') } : env },
     { inspectFile: () => ({ isFile: () => false, mode: 0o100600 }) },
     { readFile: () => 'OPENAI_API_KEY=\n' },
     { readFile: () => `${contents}OTHER=value\n` },
   ]) {
     let constructed = false;
-    const adapter = createLanguagePracticeReportAiAdapter(env, dependencies({
+    const adapter = createLanguagePracticeReportAiAdapter(options.env ?? env, dependencies({
       ...options,
       OpenAIConstructor: class { constructor() { constructed = true; throw new Error(contents); } },
     }));

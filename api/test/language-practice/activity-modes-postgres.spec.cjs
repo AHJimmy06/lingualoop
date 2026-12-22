@@ -14,7 +14,7 @@ test('real PostgreSQL: context snapshot, single-response concurrency, automatic 
   const port=Number(docker(['port',container,'5432/tcp']).split(':').at(-1));
   const config={host:'127.0.0.1',port,user:'postgres',password:'disposable-activity-test',database:'postgres'};
   for(let i=0;i<60;i++){db=new Client(config);try{await db.connect();break;}catch{await db.end().catch(()=>{});db=null;await new Promise(r=>setTimeout(r,500));}}
-  assert.ok(db);const query=db.query.bind(db); db.query=async(...args)=>{try{return await query(...args);}catch(error){console.error('Disposable migration SQL failure:',error.message);throw error;}};assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')), 18);
+  assert.ok(db);const query=db.query.bind(db); db.query=async(...args)=>{try{return await query(...args);}catch(error){console.error('Disposable migration SQL failure:',error.message);throw error;}};assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')), 22);
   db=new Client(config);await db.connect();assert.equal(await runLinguaLoopMigrations(db,path.resolve(__dirname,'../../db/migrations')),0);
   db=new Client(config);await db.connect();
   const owner=randomUUID(),teacher=randomUUID(),other=randomUUID();

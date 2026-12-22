@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module Builder · LinguaLoop</title>
+<style>
+:root {
+  --bg:oklch(0.992 0.004 205); --ink:oklch(0.19 0.025 235); --card:oklch(1 0 0);
+  --primary:oklch(0.48 0.105 184); --on-primary:oklch(0.99 0.004 190);
+  --accent:oklch(0.95 0.025 190); --on-accent:oklch(0.24 0.04 215);
+  --muted:oklch(0.965 0.012 205); --soft:oklch(0.49 0.025 225);
+  --line:oklch(0.91 0.014 205); --ring:oklch(0.62 0.09 184);
+  --c1:oklch(0.865 0.127 207.078); --c2:oklch(0.715 0.143 215.221);
+  --rad:.625rem; --edge:calc(var(--rad)*2.6); --ease:150ms ease;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--ink); background:var(--bg); line-height:1.45;
+}
+*,*::before,*::after {box-sizing:border-box}
+body {margin:0}
+h1,h2,h3,h4,p,ul,ol {margin:0}
+button,input {font:inherit; color:inherit}
+button {cursor:pointer; transition:background-color var(--ease),border-color var(--ease)}
+button:disabled {cursor:default}
+:focus-visible {outline:3px solid var(--ring); outline-offset:3px}
+[hidden] {display:none!important}
+.wrap {width:min(74rem,100% - 3rem); margin-inline:auto}
+.skip {position:fixed; top:.7rem; left:.7rem; z-index:2; padding:.6rem; background:var(--card); transform:translateY(-200%)}
+.skip:focus {transform:none}
+.top {background:var(--card); border-bottom:1px solid var(--line)}
+.top .wrap,.foot {display:flex; justify-content:space-between; align-items:center; gap:1rem; padding-block:.85rem}
+.brand {display:flex; align-items:center; gap:.6rem; font-size:1.15rem; font-weight:780; letter-spacing:-.04em}
+.brand svg {width:2.15rem; height:2.15rem; border-radius:var(--rad); color:var(--primary); background:var(--accent); padding:.3rem}
+.top-note,.foot,.hint {color:var(--soft); font-size:.82rem}
+.hero {position:relative; isolation:isolate; overflow:hidden; margin-block:1.55rem 1.15rem; padding:clamp(1.2rem,3vw,2.35rem); border-radius:var(--edge); background:var(--primary); color:var(--on-primary)}
+.hero .eyebrow {color:var(--accent)}
+.hero h1 {font-size:clamp(2.15rem,5vw,4rem); line-height:1.04; letter-spacing:-.065em; margin-block:.45rem}
+.hero p {max-width:40ch; font-size:clamp(.9rem,2vw,1rem)}
+.hero-copy {position:relative; z-index:1}
+.hero-art {position:absolute; right:0; top:0; width:min(46%,29rem); height:100%}
+.eyebrow {color:var(--primary); font-size:.71rem; font-weight:790; letter-spacing:.12em; text-transform:uppercase}
+.card {min-width:0; border:1px solid var(--line); background:var(--card); border-radius:var(--edge); padding:clamp(.9rem,2.4vw,1.45rem)}
+h2 {font-size:clamp(1.2rem,2.25vw,1.6rem); letter-spacing:-.04em}
+h3 {font-size:1.03rem; letter-spacing:-.02em}
+.type-card {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem 1.2rem; margin-bottom:1rem}
+.type-options {display:flex; flex-wrap:wrap; gap:.35rem; padding:.26rem; background:var(--muted); border-radius:calc(var(--rad)*1.4)}
+.type-options button {min-height:2.75rem; padding:.3rem .67rem; border:1px solid transparent; border-radius:var(--rad); background:transparent; font-size:.85rem; font-weight:700}
+.type-options button:disabled {color:var(--soft)}
+.type-options [aria-pressed="true"] {background:var(--accent); color:var(--on-accent); border-color:var(--primary)}
+.layout {display:grid; grid-template-columns:minmax(0,1.75fr) minmax(17rem,1fr); align-items:start; gap:1rem}
+.work {display:grid; gap:1rem; min-width:0}
+.card-head {display:grid; gap:.2rem; margin-bottom:.9rem}
+.source-actions {display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:.68rem}
+.btn {min-height:2.75rem; border-radius:var(--rad); border:1px solid var(--line); padding:.55rem .78rem; background:var(--card); font-size:.86rem; font-weight:720}
+.btn:hover:not(:disabled) {background:var(--accent); border-color:var(--primary)}
+.btn-main {background:var(--primary); border-color:var(--primary); color:var(--on-primary)}
+.btn-main:hover:not(:disabled) {background:color-mix(in oklab,var(--primary) 84%,var(--ink))}
+.btn-main:disabled {background:var(--muted); border-color:var(--line); color:var(--soft)}
+.btn-quiet {border-color:transparent; color:var(--soft)}
+.source-status,.empty {padding:.72rem .8rem; border-radius:var(--rad); font-size:.85rem; overflow-wrap:anywhere}
+.source-status {background:var(--accent); color:var(--on-accent)}
+.source-status:empty {display:none}
+.feedback {margin-top:.45rem; font-weight:650}
+.empty {background:var(--muted); color:var(--soft); border:1px dashed var(--line)}
+.empty strong {display:block; color:var(--ink); margin-bottom:.2rem}
+.section-list {list-style:none; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; margin-bottom:1rem}
+.section-list button {display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.43rem; text-align:left; width:100%; min-height:3.3rem; padding:.43rem .5rem; background:var(--card); border:1px solid var(--line); border-radius:var(--rad); font-size:.81rem; font-weight:670; line-height:1.24}
+.section-list button:hover {border-color:var(--primary); background:var(--muted)}
+.section-list [aria-pressed="true"] {background:var(--accent); border-color:var(--primary); box-shadow:inset 0 0 0 1px var(--primary)}
+.section-id {border-radius:calc(var(--rad)*.6); background:var(--muted); color:var(--primary); padding:.23rem .35rem; font-size:.74rem; font-weight:790; font-variant-numeric:tabular-nums}
+[aria-pressed="true"] .section-id {background:var(--primary); color:var(--on-primary)}
+.section-badge {color:var(--soft); text-align:right; font-size:.74rem; font-variant-numeric:tabular-nums}
+.section-badge,.total-number,.plan-n {overflow-wrap:anywhere}
+.editor {padding:.8rem; border:1px solid var(--line); border-radius:calc(var(--rad)*1.4); background:var(--muted)}
+.editor-head {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.35rem 1rem}
+.editor-head p {flex-basis:100%}
+.editor-total {background:var(--accent); border-radius:var(--rad); padding:.2rem .5rem; color:var(--on-accent); font-size:.77rem; font-weight:700}
+.type-counts {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.38rem; margin-top:.7rem}
+.count-field {display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.3rem .42rem .3rem .55rem; border:1px solid var(--line); border-radius:var(--rad); background:var(--card)}
+.count-field label {font-size:.83rem; font-weight:660; line-height:1.25}
+.count-field input {width:4rem; flex:none; min-height:2.75rem; border:1px solid var(--ring); border-radius:calc(var(--rad)*.8); background:var(--card); text-align:center; padding:.2rem; font-weight:730; font-variant-numeric:tabular-nums}
+.plan-card .btn-main {width:100%; margin-block:.85rem .65rem}
+.metrics {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem}
+.metric {border-radius:calc(var(--rad)*1.4); padding:.55rem .63rem; background:var(--muted); color:var(--soft); font-size:.76rem}
+.metric:last-child {background:var(--accent); color:var(--on-accent)}
+.total-number {display:block; font-size:1.48rem; line-height:1.15; font-weight:790; color:var(--ink); font-variant-numeric:tabular-nums}
+.plan {border-top:1px solid var(--line); margin-top:.9rem; padding-top:.8rem}
+.plan-list {list-style:none; padding:0; margin-top:.6rem}
+.plan-section {border-bottom:1px solid var(--line); padding:.58rem 0; font-size:.83rem}
+.plan-section:last-child {border-bottom:0}
+.plan-title-row,.plan-type {display:flex; justify-content:space-between; align-items:baseline; gap:.6rem}
+.plan-title-row h4 {font-size:.85rem}
+.plan-types {padding:0; list-style:none; margin-top:.26rem; color:var(--soft)}
+.plan-n {color:var(--primary); font-weight:760; text-align:right; font-variant-numeric:tabular-nums}
+.sr {position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0}
+@media(max-width:55rem) {.layout {grid-template-columns:minmax(0,1fr)} .hero-art {opacity:.76}}
+@media(max-width:37rem) {.wrap {width:calc(100% - 1.25rem)} .hero {margin-top:.75rem} .hero-art {opacity:.26; width:54%} .section-list,.type-counts {grid-template-columns:1fr} .foot {align-items:flex-start}}
+@media(prefers-reduced-motion:reduce) {*,*::before,*::after {transition:none!important; animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to builder</a>
+<header class="top">
+  <div class="wrap">
+    <span class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 13c-3-5-10-4-10 2v3c0 6 7 7 10 2l4-6c3-5 9-4 9 2v2c0 5-6 7-9 2L12 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>LinguaLoop</span>
+    <span class="top-note">Teacher workspace</span>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Teacher tools · Design demo</p>
+      <h1 id="page-title">Module Builder</h1>
+      <p>Plan English practice one section at a time. Choose what goes into each section before previewing the whole module.</p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 420 200" preserveAspectRatio="xMaxYMid slice" fill="none" aria-hidden="true">
+      <path d="M60 170c49 0 36-136 124-136s66 143 161 143c29 0 52-15 75-39" stroke="var(--accent)" stroke-opacity=".55" stroke-dasharray="4 7"/>
+      <circle cx="266" cy="101" r="86" stroke="var(--accent)" stroke-opacity=".3"/>
+      <circle cx="266" cy="101" r="107" stroke="var(--accent)" stroke-opacity=".15"/>
+      <rect x="132" y="46" width="106" height="124" rx="14" transform="rotate(-13 132 46)" fill="var(--c2)" stroke="var(--accent)"/>
+      <g transform="rotate(-8 210 103)">
+        <rect x="156" y="35" width="107" height="132" rx="15" fill="var(--accent)"/>
+        <path d="M181 64h34m-34 16h56m-56 16h56m-56 16h35" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M185 137h17l6-7m-6 7 6 7" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <path d="M275 52h19m-9-9v18M345 135h18m-9-9v18" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <g transform="rotate(10 298 112)">
+        <rect x="249" y="72" width="93" height="91" rx="12" fill="var(--c1)" stroke="var(--accent)"/>
+        <rect x="263" y="88" width="15" height="15" rx="4" fill="var(--card)"/>
+        <rect x="263" y="112" width="15" height="15" rx="4" fill="var(--card)"/>
+        <rect x="263" y="136" width="15" height="15" rx="4" fill="var(--card)"/>
+        <path d="m267 95 3 3 5-6m14 3h36m-36 24h28m-28 24h32" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <circle cx="374" cy="64" r="4" fill="var(--c1)"/>
+    </svg>
+  </section>
+
+  <section class="card type-card" aria-labelledby="type-heading">
+    <div><h2 id="type-heading">Content type</h2><p class="hint" id="type-hint">This demo only includes the Module flow.</p></div>
+    <div class="type-options" role="group" aria-labelledby="type-heading" aria-describedby="type-hint">
+      <button type="button" disabled>Conversation</button>
+      <button type="button" disabled>Lesson</button>
+      <button type="button" aria-pressed="true">Module</button>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="work">
+      <section class="card" aria-labelledby="source-heading">
+        <header class="card-head">
+          <p class="eyebrow">01 · Source</p>
+          <h2 id="source-heading">Attach a module source</h2>
+          <p class="hint" id="source-help">Simulated detection: either option displays the same Unit 5 example sections. Attached file contents are never read or uploaded.</p>
+        </header>
+        <div class="source-actions">
+          <input type="file" id="source-file" accept=".docx" aria-label="DOCX module source" hidden>
+          <button class="btn" id="choose-file" type="button" aria-describedby="source-help">Attach a DOCX</button>
+          <button class="btn" id="example" type="button">Load Unit 5 example</button>
+          <button class="btn btn-quiet" id="remove-source" type="button" hidden>Remove source</button>
+        </div>
+        <p class="source-status" id="source-status" role="status"></p>
+        <p class="hint feedback" id="source-feedback" role="status"></p>
+        <p class="hint" id="reset-note" hidden>Replacing or removing the source resets the counts.</p>
+      </section>
+
+      <section class="card" aria-labelledby="sections-heading">
+        <header class="card-head">
+          <p class="eyebrow">02 · Sections & counts</p>
+          <h2 id="sections-heading">Detected sections</h2>
+          <p class="hint" id="section-hint">Select a section to set its own activity counts.</p>
+        </header>
+        <div id="source-empty" class="empty"><strong>No sections yet</strong>Attach a DOCX or load the Unit 5 example to see simulated sections here.</div>
+        <ol id="sections" class="section-list" aria-label="Unit 5 sections" hidden></ol>
+        <div class="editor" id="section-editor" hidden>
+          <div class="editor-head">
+            <h3 id="active-section"></h3>
+            <span class="editor-total">Section total: <span id="section-total">0</span></span>
+            <p class="hint" id="count-help">Use whole numbers. Zero means skip that activity type.</p>
+          </div>
+          <div id="type-counts" class="type-counts" role="group" aria-labelledby="active-section" aria-describedby="count-help"></div>
+          <p class="hint feedback" id="count-feedback" role="status"></p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card plan-card" aria-labelledby="preview-heading">
+      <header class="card-head">
+        <p class="eyebrow">03 · Preview</p>
+        <h2 id="preview-heading">Generation plan</h2>
+        <p class="hint">Simulated generation preview only. No activities are generated.</p>
+      </header>
+      <div class="metrics">
+        <div class="metric"><strong class="total-number" id="module-sections">0</strong>Sections detected</div>
+        <div class="metric"><strong class="total-number" id="module-total">0</strong>Activities planned</div>
+      </div>
+      <p class="sr" id="live-totals" role="status" aria-atomic="true"></p>
+      <button class="btn btn-main" id="preview" type="button" aria-controls="plan" disabled>Preview generation plan</button>
+      <p class="hint" id="plan-note" role="status">Add a source to preview a plan.</p>
+      <div class="plan" id="plan" hidden>
+        <h3 id="plan-title" tabindex="-1">Unit 5 plan preview</h3>
+        <p class="hint">Total activities planned: <strong id="plan-total">0</strong></p>
+        <ol class="plan-list" id="plan-list" aria-label="Plan by section"></ol>
+      </div>
+    </section>
+  </div>
+  <noscript><p class="hint">Enable JavaScript to try the simulated module builder.</p></noscript>
+  <footer class="foot"><span>LinguaLoop · Learning design</span><span>Offline prototype · Counts reset on reload.</span></footer>
+</main>
+<script>
+'use strict';
+const sections = [
+  ['5.1','Have you ever…?'], ['5.2','How long have you…?'], ['5.3','Close friends'],
+  ['5.4','Speaking and Communication'], ['5.5','Entertainment and Culture'],
+  ['5.6','Vacation experiences'], ['5.7','Buying Advice'], ['5.8','Speaking and Communication']
+];
+const types = [
+  'Match pictures and words', 'Build the sentence', 'Fill in the blank', 'Read and choose',
+  'Listen and decide', 'Reveal the card', 'Look and write'
+];
+const byId = id => document.getElementById(id);
+const fileInput = byId('source-file');
+const sectionList = byId('sections');
+const editor = byId('section-editor');
+const countsGroup = byId('type-counts');
+const previewButton = byId('preview');
+const plan = byId('plan');
+const sectionButtons = new Map();
+const badges = new Map();
+const countInputs = [];
+let counts = new Map();
+let active = null;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function title([id,title]) { return `${id} ${title}`; }
+function sum(values) { return values.reduce((total,value) => total + BigInt(value), 0n); }
+function moduleTotal() { return sum([...counts.values()].map(sum)); }
+
+function renderTotals(announce = false) {
+  for (const [id, badge] of badges) {
+    const total = counts.has(id) ? sum(counts.get(id)) : 0n;
+    badge.textContent = total;
+    badge.setAttribute('aria-label', `${total} activities planned`);
+  }
+  const selectedTotal = active ? sum(counts.get(active[0])) : 0n;
+  const total = moduleTotal();
+  byId('section-total').textContent = selectedTotal;
+  byId('module-total').textContent = total;
+  byId('module-sections').textContent = counts.size;
+  byId('live-totals').textContent = announce && active ? `${active[0]} section total: ${selectedTotal}. Module total: ${total}.` : '';
+}
+function selectSection(section) {
+  active = section;
+  for (const [id, button] of sectionButtons) button.setAttribute('aria-pressed', String(id === section[0]));
+  byId('active-section').textContent = title(section);
+  countInputs.forEach((input,index) => { input.value = counts.get(section[0])[index]; });
+  byId('count-feedback').textContent = '';
+  renderTotals();
+}
+function clearPreview(note) {
+  plan.hidden = true;
+  byId('plan-list').replaceChildren();
+  byId('plan-note').textContent = note;
+}
+function setSource(source) {
+  counts = new Map(source ? sections.map(([id]) => [id, types.map(() => 0n)]) : []);
+  active = null;
+  fileInput.value = '';
+  byId('source-status').textContent = source ?? '';
+  byId('source-feedback').textContent = '';
+  byId('count-feedback').textContent = '';
+  byId('source-empty').hidden = Boolean(source);
+  byId('reset-note').hidden = !source;
+  byId('remove-source').hidden = !source;
+  sectionList.hidden = !source;
+  editor.hidden = !source;
+  previewButton.disabled = !source;
+  clearPreview(source ? 'Preview whenever you’re ready, even if all counts are zero.' : 'Add a source to preview a plan.');
+  if (source) selectSection(sections[0]);
+  else renderTotals();
+}
+
+for (const section of sections) {
+  const [id,name] = section;
+  const row = element('li');
+  const button = element('button');
+  button.type = 'button';
+  button.dataset.section = id;
+  button.setAttribute('aria-pressed','false');
+  const badge = element('span','section-badge','0');
+  button.append(element('span','section-id',id), element('span','section-name',name), badge);
+  button.addEventListener('click', () => selectSection(section));
+  row.append(button);
+  sectionList.append(row);
+  sectionButtons.set(id,button);
+  badges.set(id,badge);
+}
+
+types.forEach((type,index) => {
+  const field = element('div','count-field');
+  const label = element('label',null,type);
+  const input = element('input');
+  input.type = 'number';
+  input.min = '0';
+  input.step = '1';
+  input.inputMode = 'numeric';
+  input.id = `count-${index}`;
+  input.value = '0';
+  label.htmlFor = input.id;
+  field.append(label,input);
+  countsGroup.append(field);
+  countInputs.push(input);
+  input.addEventListener('input', () => {
+    if (!active) return;
+    const selected = counts.get(active[0]);
+    const number = input.value === '' ? 0 : input.valueAsNumber;
+    if (input.validity.badInput || !/^\d*$/.test(input.value) || !Number.isSafeInteger(number)) {
+      input.value = selected[index];
+      byId('count-feedback').textContent = `Enter a whole number from 0 to ${Number.MAX_SAFE_INTEGER.toLocaleString('en-US')} for “${type}”. The previous count was kept.`;
+      return;
+    }
+    byId('count-feedback').textContent = '';
+    const next = BigInt(number);
+    if (selected[index] === next) return;
+    selected[index] = next;
+    renderTotals(true);
+    if (!plan.hidden) clearPreview('Counts changed. Preview again to see the updated plan.');
+  });
+  input.addEventListener('blur', () => {
+    if (active) input.value = counts.get(active[0])[index];
+  });
+});
+
+byId('choose-file').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  const name = fileInput.files[0]?.name;
+  if (!name) return;
+  if (!/\.docx$/i.test(name)) {
+    fileInput.value = '';
+    byId('source-feedback').textContent = 'Choose a .docx file to try the attachment demo.';
+    return;
+  }
+  setSource(`Attached: ${name}. Showing the fixed Unit 5 example (simulated).`);
+});
+byId('example').addEventListener('click', () => setSource('Unit 5 example loaded. Showing eight simulated sections.'));
+byId('remove-source').addEventListener('click', () => {
+  setSource(null);
+  byId('choose-file').focus();
+});
+
+previewButton.addEventListener('click', () => {
+  if (!counts.size) return;
+  const rows = sections.map(section => {
+    const values = counts.get(section[0]);
+    const total = sum(values);
+    const row = element('li','plan-section');
+    const heading = element('div','plan-title-row');
+    heading.append(element('h4',null,title(section)), element('span','plan-n',total));
+    row.append(heading);
+    if (total === 0n) {
+      row.append(element('p','hint','No activities planned'));
+    } else {
+      const list = element('ul','plan-types');
+      values.forEach((value,index) => {
+        if (value === 0n) return;
+        const item = element('li','plan-type');
+        item.append(element('span',null,types[index]), element('span','plan-n',value));
+        list.append(item);
+      });
+      row.append(list);
+    }
+    return row;
+  });
+  byId('plan-total').textContent = moduleTotal();
+  byId('plan-list').replaceChildren(...rows);
+  byId('plan-note').textContent = '';
+  plan.hidden = false;
+  byId('plan-title').focus();
+});
+</script>
+</body>
+</html>

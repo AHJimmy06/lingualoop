@@ -172,7 +172,7 @@ export class PracticeCatalogueStore {
       const result = await this.executor.query(`SELECT p.*, a.name AS teacher_name,
         EXISTS (SELECT 1 FROM lingualoop_practice_images AS i WHERE i.practice_id = p.id) AS has_image FROM lingualoop_practices AS p
         INNER JOIN lingualoop_accounts AS a ON a.id = p.teacher_id
-        ${role === 'teacher' ? 'WHERE p.teacher_id = $1::uuid' : ''} ORDER BY p.created_at ASC, p.id ASC`, role === 'teacher' ? [ownerId] : []);
+        WHERE p.module_id IS NULL ${role === 'teacher' ? 'AND p.teacher_id = $1::uuid' : ''} ORDER BY p.created_at ASC, p.id ASC`, role === 'teacher' ? [ownerId] : []);
       return result.rows.map(practice);
     } catch { throw new PracticeCatalogueError(); }
   }
@@ -181,7 +181,8 @@ export class PracticeCatalogueStore {
       if (!PRACTICE_UUID.test(ownerId) || !PRACTICE_UUID.test(id) || !['student', 'teacher'].includes(role)) throw new TypeError();
       const result = await this.executor.query(`SELECT i.bytes, i.mime FROM lingualoop_practice_images AS i
         INNER JOIN lingualoop_practices AS p ON p.id = i.practice_id
-        WHERE p.id = $1::uuid ${role === 'teacher' ? 'AND p.teacher_id = $2::uuid' : ''}`, role === 'teacher' ? [id, ownerId] : [id]);
+        WHERE p.id = $1::uuid ${role === 'teacher' ? 'AND p.teacher_id = $2::uuid'
+          : "AND (p.module_id IS NULL OR EXISTS (SELECT 1 FROM lingualoop_modules m WHERE m.id = p.module_id AND m.state = 'published'))"}`, role === 'teacher' ? [id, ownerId] : [id]);
       if (result.rows.length > 1) throw new TypeError();
       if (!result.rows.length) return null;
       const row = result.rows[0] as { bytes: unknown; mime: unknown };
@@ -192,10 +193,11 @@ export class PracticeCatalogueStore {
   async detail(ownerId: string, role: 'student' | 'teacher', id: string): Promise<PracticeDto | null> {
     try {
       if (!PRACTICE_UUID.test(ownerId) || !PRACTICE_UUID.test(id) || !['student', 'teacher'].includes(role)) throw new TypeError();
-      const result = await this.executor.query(`SELECT p.*, a.name AS teacher_name,
+      const result = await this.executor.query(`SELECT p.*, CASE WHEN p.module_id IS NULL THEN a.name ELSE COALESCE(NULLIF(btrim(a.name), ''), 'Teacher') END AS teacher_name,
         EXISTS (SELECT 1 FROM lingualoop_practice_images AS i WHERE i.practice_id = p.id) AS has_image FROM lingualoop_practices AS p
         INNER JOIN lingualoop_accounts AS a ON a.id = p.teacher_id
-        WHERE p.id = $1::uuid ${role === 'teacher' ? 'AND p.teacher_id = $2::uuid' : ''}`, role === 'teacher' ? [id, ownerId] : [id]);
+        WHERE p.id = $1::uuid ${role === 'teacher' ? 'AND p.teacher_id = $2::uuid'
+          : "AND (p.module_id IS NULL OR EXISTS (SELECT 1 FROM lingualoop_modules m WHERE m.id = p.module_id AND m.state = 'published'))"}`, role === 'teacher' ? [id, ownerId] : [id]);
       if (result.rows.length > 1) throw new TypeError();
       return result.rows.length ? practice(result.rows[0]) : null;
     } catch { throw new PracticeCatalogueError(); }

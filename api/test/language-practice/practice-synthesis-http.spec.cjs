@@ -14,12 +14,13 @@ const token = 'test-access-token';
 const ownerId = '550e8400-e29b-41d4-a716-446655440000';
 const sessionId = '123e4567-e89b-42d3-a456-426614174000';
 const digest = 'a'.repeat(64);
+const { resolve, sep } = require('node:path');
 
 function config() {
   return {
-    LANGUAGE_PRACTICE_PIPER_PATH: '/runtime/piper',
-    LANGUAGE_PRACTICE_PIPER_MODEL_EN: '/models/en.onnx',
-    LANGUAGE_PRACTICE_PIPER_MODEL_ES: '/models/es.onnx',
+    LANGUAGE_PRACTICE_PIPER_PATH: resolve(sep, 'runtime', 'piper'),
+    LANGUAGE_PRACTICE_PIPER_MODEL_EN: resolve(sep, 'models', 'en.onnx'),
+    LANGUAGE_PRACTICE_PIPER_MODEL_ES: resolve(sep, 'models', 'es.onnx'),
     LINGUALOOP_PIPER_MODEL_EN_SHA256: digest,
     LINGUALOOP_PIPER_SIDECAR_EN_SHA256: digest,
     LINGUALOOP_PIPER_MODEL_ES_SHA256: digest,
@@ -29,14 +30,14 @@ function config() {
 
 test('Piper configuration requires exact absolute paths and all four lowercase SHA-256 pins', () => {
   const valid = loadPiperRuntimeConfiguration(config());
-  assert.equal(valid.en.modelPath, '/models/en.onnx');
+  assert.equal(valid.en.modelPath, config().LANGUAGE_PRACTICE_PIPER_MODEL_EN);
   assert.equal(valid.es.sidecarSha256, digest);
   for (const key of Object.keys(config())) {
     const invalid = config();
     delete invalid[key];
     assert.equal(loadPiperRuntimeConfiguration(invalid), undefined, `${key} is required`);
   }
-  assert.equal(loadPiperRuntimeConfiguration({ ...config(), LANGUAGE_PRACTICE_PIPER_PATH: '/runtime/../piper' }), undefined);
+  assert.equal(loadPiperRuntimeConfiguration({ ...config(), LANGUAGE_PRACTICE_PIPER_PATH: `${resolve(sep, 'runtime')}${sep}..${sep}piper` }), undefined);
   assert.equal(loadPiperRuntimeConfiguration({ ...config(), LINGUALOOP_PIPER_MODEL_ES_SHA256: 'A'.repeat(64) }), undefined);
 });
 

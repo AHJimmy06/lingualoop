@@ -1,3 +1,5 @@
+export const MODULE_SECTION_CONVERSATION_ROLE = 'A conversation partner for this English module section';
+
 export interface ActivityConfiguration {
   mode: 'conversation' | 'single-response';
   aiRole: string;

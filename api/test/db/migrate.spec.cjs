@@ -13,6 +13,8 @@ const names = [
   '009_language_practice_ai_reports.sql', '010_language_practice_report_claims.sql',
   '011_roles_practices.sql', '012_custom_practice_theme_image.sql',
   '013_practice_difficulty.sql', '014_external_identity_providers.sql', '015_oauth_registration.sql', '016_oauth_invitation_names.sql', '017_activity_context_modes.sql',
+  '018_conversation_opener.sql', '019_modules.sql', '020_module_revisions.sql', '021_module_objective_practice.sql',
+  '022_retire_module_look_write.sql',
 ];
 const lock = 'lingualoop:schema-migrations';
 const migrationSql = names.map((name) => require('node:fs').readFileSync(path.join(migrationsDir, name), 'utf8'));
@@ -76,7 +78,7 @@ test('a complete ledger rerun is a no-op', async () => {
   assert.equal(fake.ended, 1);
 });
 
-for (const count of [10, 11, 12, 13]) {
+for (const count of [10, 11, 12, 13, 18]) {
   test(`existing ${count}-migration ledger receives only its additive suffix without rewriting historical SQL`, async () => {
     const fake = fakeClient({ ledger: true, applied: names.slice(0, count).map((version, index) => ({ version, checksum: hashes[index] })) });
     assert.equal(await runLinguaLoopMigrations(fake.client, migrationsDir), names.length - count);

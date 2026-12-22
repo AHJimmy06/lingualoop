@@ -1,0 +1,28 @@
+{
+  "title": "Activity Lab and Modules",
+  "brief": "Seven English practice formats, two levels of learner progress, and a teacher's configuration flow for a module.",
+  "feature": "odd/tasks/module-canvas.md",
+  "artboards": [
+    {
+      "title": "Activity Lab",
+      "file": "01-activity-lab.html",
+      "tradeoff": "Try all seven activities, including Look and write, on one interactive board.",
+      "width": 1440,
+      "height": 1080
+    },
+    {
+      "title": "My Progress",
+      "file": "02-my-progress.html",
+      "tradeoff": "Start at Unit 5, then open a section to see only its activities and scores. Uses sample data and no final grade formula.",
+      "width": 1440,
+      "height": 1080
+    },
+    {
+      "title": "Module Builder",
+      "file": "03-module-builder.html",
+      "tradeoff": "Configure activity counts by type and section before previewing a plan. File detection and generation are simulated.",
+      "width": 1440,
+      "height": 1080
+    }
+  ]
+}

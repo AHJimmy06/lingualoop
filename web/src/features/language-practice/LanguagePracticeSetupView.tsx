@@ -12,6 +12,10 @@ import { practiceDialogOrigin } from './practice-dialog-motion';
 import { PracticeCatalogue, type ClaimPracticeStart } from './PracticeCatalogue';
 import { PracticeSettingsDialog } from './PracticeSettingsDialog';
 import { difficultyLabel, readPreferences, savePreferences, type PracticePreferences } from './practice-preferences';
+import { createModuleClient } from '../modules/module-client';
+import { StudentModulesView } from '../modules/StudentModulesView';
+
+const modules = createModuleClient(authSession);
 
 export function isPracticeSetupValid(options: PracticeOptions | null, level: string, topic: string, duration: number | null): boolean {
   return Boolean(options && options.levels.includes(level) && options.topics.some(item => item.code === topic) && options.durationsMinutes.includes(duration ?? 0));
@@ -132,6 +136,7 @@ export function LanguagePracticeSetupView() {
     </header>
     <section className="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-lg shadow-slate-900/5 backdrop-blur sm:p-6" aria-labelledby="setup-title">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 id="setup-title" className="text-xl font-semibold tracking-tight text-slate-900">Practices</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Choose a conversation or a teacher-created practice. Each activity shows its settings and requirements before you start.</p></div><p className="rounded-full bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-800 ring-1 ring-inset ring-teal-700/10">CEFR {preferences.level} · {preferences.durationMinutes} minutes</p></div>
+      <StudentModulesView {...modules} embedded onOpenUnit={id => navigate(`/language-practice/modules?unit=${encodeURIComponent(id)}`)} />
       {settingsMessage && <p className="mb-4 text-sm text-muted-foreground" role="status">{settingsMessage}</p>}
       {loading && <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground" role="status">Loading available practice options…</p>}
       {!loading && error && <div role="alert"><p>{error}</p><Button className="mt-3" variant="outline" onClick={() => void loadOptions()}>Try again</Button></div>}

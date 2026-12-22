@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AudioLines, ChevronLeft, ChevronRight, Eye, MessagesSquare, Plus } from 'lucide-react';
 import { authSession } from '../../auth-session';
 import { Button } from '../../components/ui/button';
@@ -36,7 +36,7 @@ function supportsContext(field: 'aiRole' | 'location', activity: ActivityConfigu
   catch { return false; }
 }
 
-export function TeacherPracticesView() {
+export function TeacherPracticesView({ moduleEntry }: { moduleEntry?: ReactNode } = {}) {
   const client = useMemo(() => new LanguagePracticeClient(authSession), []);
   const [catalogueVersion, setCatalogueVersion] = useState(0);
   const [step, setStep] = useState(0);
@@ -221,6 +221,7 @@ export function TeacherPracticesView() {
         <Button ref={previewTrigger} type="button" variant="outline" className={`${button} bg-card min-[52rem]:hidden`} aria-haspopup="dialog" aria-controls="practice-preview-dialog" onClick={openPreview}><Eye aria-hidden="true" />Student preview</Button>
       </div>
       <RoleHeader title="Create practice" description="Set up a speaking activity and see what students will see as you go." />
+      {moduleEntry}
       <nav aria-label="Creation steps" className="mb-6">
         <ol className="grid grid-cols-3 gap-2 sm:gap-3">
           {steps.map(({ title: name }, index) => <li key={name} className="min-w-0">

@@ -16,7 +16,8 @@ const REQUIRED_MIGRATIONS = [
   '009_language_practice_ai_reports.sql', '010_language_practice_report_claims.sql',
   '011_roles_practices.sql', '012_custom_practice_theme_image.sql',
   '013_practice_difficulty.sql', '014_external_identity_providers.sql', '015_oauth_registration.sql', '016_oauth_invitation_names.sql', '017_activity_context_modes.sql',
-  '018_conversation_opener.sql',
+  '018_conversation_opener.sql', '019_modules.sql', '020_module_revisions.sql', '021_module_objective_practice.sql',
+  '022_retire_module_look_write.sql',
 ];
 
 export interface MigrationClient {

@@ -24,12 +24,15 @@
     "pg": "8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5"
+    "saxes": "6.0.0",
+    "sharp": "^0.35.5",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.16",
     "@types/node": "^24.10.13",
     "@types/pg": "8.15.5",
+    "@types/yauzl": "3.4.0",
     "typescript": "^5.9.3"
   }
 }

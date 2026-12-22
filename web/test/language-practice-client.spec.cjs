@@ -286,6 +286,23 @@ test('rejects malformed DTOs, mismatched turn ids, and response audio above 8 Mi
   await assert.rejects(client.submitTurn(sessionId, audio, clientTurnId), { kind: 'invalid-response' });
 });
 
+test('the draft POST deadline covers objective, text and image generation without changing sibling routes', async t => {
+  const { auth } = authenticatedFetch(() => json({ id: 'module' }));
+  await auth.refresh();
+  const waits = [];
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  t.after(() => { global.setTimeout = originalSetTimeout; global.clearTimeout = originalClearTimeout; });
+  global.setTimeout = (_callback, milliseconds) => { waits.push(milliseconds); return 1; };
+  global.clearTimeout = () => {};
+  const multipart = new FormData();
+  multipart.append('plan', '[]');
+  for (const [path, body] of [['/modules/drafts', multipart], ['/modules/inspect', multipart], ['/modules/drafts', {}], ['/modules/drafts-extra', multipart]]) {
+    assert.equal((await auth.postLanguagePractice(`/api/language-practice${path}`, body)).status, 200);
+  }
+  assert.deepEqual(waits, [285_000, 90_000, 90_000, 90_000]);
+});
+
 test('uses a bounded 1200-second timeout only for multipart turns and honors response-specific text bounds', async () => {
   const originalSetTimeout = global.setTimeout;
   const originalClearTimeout = global.clearTimeout;

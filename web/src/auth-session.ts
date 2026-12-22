@@ -98,21 +98,26 @@ export class AuthSession {
     return this.postWithRefresh(url, body);
   }
 
+  async patchLanguagePractice(url: string, body: Record<string, unknown>): Promise<Response | null> {
+    if (!/^\/api\/language-practice\/modules\/drafts\/[a-f0-9-]{36}$/i.test(url)) return null;
+    return this.postWithRefresh(url, body, 'PATCH');
+  }
+
   async postAdminAccounts(url: string, body: Record<string, unknown>): Promise<Response | null> {
     if (url !== '/api/admin/accounts') return null;
     return this.postWithRefresh(url, body);
   }
 
-  private async postWithRefresh(url: string, body: Record<string, unknown> | FormData): Promise<Response | null> {
+  private async postWithRefresh(url: string, body: Record<string, unknown> | FormData, method: 'POST' | 'PATCH' = 'POST'): Promise<Response | null> {
     if (this.localRefreshHeld) return null;
     if (!this.accessToken && (await this.refresh()) !== 'authenticated') return null;
     if (this.localRefreshHeld) return null;
 
     const generation = this.generation;
-    let response = await this.sendLanguagePracticePost(url, body, generation);
+    let response = await this.sendLanguagePracticePost(url, body, generation, method);
     if (!response || response.status !== 401 || this.localRefreshHeld || generation !== this.generation) return response;
     if ((await this.refresh()) !== 'authenticated' || this.localRefreshHeld || generation !== this.generation) return null;
-    response = await this.sendLanguagePracticePost(url, body, generation);
+    response = await this.sendLanguagePracticePost(url, body, generation, method);
     if (this.localRefreshHeld || generation !== this.generation) return null;
     if (response?.status === 401) {
       this.accessToken = null;
@@ -195,6 +200,7 @@ export class AuthSession {
     url: string,
     body: Record<string, unknown> | FormData,
     generation: number,
+    method: 'POST' | 'PATCH' = 'POST',
   ): Promise<Response | null> {
     if (!this.accessToken || this.localRefreshHeld || generation !== this.generation) return null;
     const formData = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -205,11 +211,14 @@ export class AuthSession {
       return null;
     }
     const controller = new AbortController();
-    const timeoutMs = formData && this.isLanguagePracticeTurnUrl(url) ? 1_200_000 : 90_000;
+    // A module draft runs bounded text (60 s) and image (120 s) generation before saving.
+    const timeoutMs = formData && (url === '/api/language-practice/modules/drafts' || /^\/api\/language-practice\/modules\/drafts\/[a-f0-9-]{36}\/append$/i.test(url))
+      ? 285_000
+      : formData && this.isLanguagePracticeTurnUrl(url) ? 1_200_000 : 90_000;
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await this.request(url, {
-        method: 'POST',
+        method,
         credentials: 'same-origin',
         headers: {
           Authorization: `Bearer ${this.accessToken}`,

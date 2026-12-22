@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
 const {
   ALLOWED_COACH_MODELS,
   CoachRuntimeConfigurationError,
@@ -9,7 +10,9 @@ const {
 } = require('../../dist/language-practice/coach-runtime.providers.js');
 
 const config = {
-  keyFilePath: '/home/test/.local/share/lingualoop/coach.env',
+  keyFilePath: process.platform === 'win32'
+    ? resolve(process.env.LOCALAPPDATA, 'LinguaLoop', 'secrets', 'coach.env')
+    : '/home/test/.local/share/lingualoop/coach.env',
   model: 'gpt-5.6-luna',
 };
 const contents = 'OPENAI_API_KEY=test-key-not-a-real-credential\n';
@@ -110,7 +113,8 @@ test('refuses non-files and group/world-readable key files without constructing 
       inspectFile: () => ({ isFile: () => true, mode }),
       OpenAIConstructor: class { constructor() { constructed = true; } },
     });
-    assert.throws(() => createOpenAICoachAdapter(config, deps), CoachRuntimeConfigurationError);
+    const insecure = process.platform === 'win32' ? { ...config, keyFilePath: resolve(process.env.LOCALAPPDATA, 'outside-coach.env') } : config;
+    assert.throws(() => createOpenAICoachAdapter(insecure, deps), CoachRuntimeConfigurationError);
     assert.equal(constructed, false);
   }
   assert.throws(() => createOpenAICoachAdapter(config, dependencies({

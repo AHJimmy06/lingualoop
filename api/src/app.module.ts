@@ -19,6 +19,13 @@ import { LANGUAGE_PRACTICE_SESSION_PROVIDERS } from './language-practice/languag
 import { createPiperRuntimeProviders, loadPiperRuntimeConfiguration } from './language-practice/piper-runtime.providers';
 import { PRACTICE_AUDIO_PREPARER, PracticeAudioService, practiceAudioPreparer } from './language-practice/practice-audio.service';
 import { createLinguaLoopQueryExecutor, LINGUALOOP_QUERY_EXECUTOR, LinguaLoopPostgresProvider } from './db/postgres';
+import { ModuleController, ModuleDocxInterceptor, ModuleOriginGuard } from './modules/module.controller';
+import { ModuleService } from './modules/module-service';
+import { ModuleStore } from './modules/module-store';
+import { ModuleRevisionStore } from './modules/module-revision-store';
+import { createModuleObjectiveProvider } from './modules/module-objective-provider';
+import { createModuleActivityProvider } from './modules/module-activity-provider';
+import { createModuleImageProvider } from './modules/module-image-provider';
 
 const practiceRuntimeConfiguration = loadPracticeRuntimeConfiguration();
 const piperRuntimeConfiguration = loadPiperRuntimeConfiguration();
@@ -33,7 +40,7 @@ const turnsEnabled = hasTurnProvider(LANGUAGE_PRACTICE_TURN_COACH) && hasTurnPro
 
 @Module({
   controllers: [
-    HealthController, PasswordAuthController, CurrentAccountController, AdminAccountsController, AuthProvidersController,
+    HealthController, PasswordAuthController, CurrentAccountController, AdminAccountsController, AuthProvidersController, ModuleController,
     ...(externalAuthAvailability.google ? [GoogleAuthController] : []),
     ...(externalAuthAvailability.microsoft ? [MicrosoftAuthController] : []),
     PracticeCatalogueController, LanguagePracticeSessionController,
@@ -44,6 +51,10 @@ const turnsEnabled = hasTurnProvider(LANGUAGE_PRACTICE_TURN_COACH) && hasTurnPro
   providers: [
     { provide: LINGUALOOP_QUERY_EXECUTOR, useFactory: () => new LinguaLoopPostgresProvider(createLinguaLoopQueryExecutor()) },
     ...AUTH_STORE_PROVIDERS, ...LANGUAGE_PRACTICE_SESSION_PROVIDERS, ...PASSWORD_AUTH_PROVIDERS, ...externalAuthProviders,
+    ModuleOriginGuard, ModuleDocxInterceptor,
+    { provide: ModuleService, inject: [LINGUALOOP_QUERY_EXECUTOR], useFactory: (executor: LinguaLoopPostgresProvider) =>
+      new ModuleService(new ModuleStore(executor), createModuleActivityProvider(), createModuleImageProvider(),
+        new ModuleRevisionStore(executor), createModuleObjectiveProvider()) },
     { provide: PRACTICE_SETTING_SUGGESTER, useFactory: () => createPracticeSettingSuggester() },
     ...(practiceRuntimeConfiguration ? [
       ...createPracticeRuntimeProviders(practiceRuntimeConfiguration),

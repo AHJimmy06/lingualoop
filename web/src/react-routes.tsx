@@ -2,10 +2,12 @@ import { PracticeHistoryView } from './features/language-practice/PracticeHistor
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   BrowserRouter,
+  Link,
   Navigate,
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom';
 import { authSession } from './auth-session';
 import { LoginView } from './features/auth/LoginView';
@@ -19,6 +21,29 @@ import { TeacherPracticesView } from './features/teacher/TeacherPracticesView';
 import { TeacherResultsView } from './features/teacher/TeacherResultsView';
 import { CustomPracticeView } from './features/language-practice/PracticeCatalogue';
 import type { Role } from './features/auth/profile';
+import { createModuleClient } from './features/modules/module-client';
+import { TeacherModuleBuilder } from './features/modules/TeacherModuleBuilder';
+import { StudentModulesView } from './features/modules/StudentModulesView';
+import { ModuleVisualLoader } from './features/modules/ModuleActivityView';
+
+const modules = createModuleClient(authSession);
+
+function TeacherModulesRoute() {
+  return <div className="authenticated-page"><Link className="app-history-link app-action mb-4 inline-flex" to="/teacher">Back to teaching tools</Link><ModuleVisualLoader.Provider value={modules.loadVisual}><TeacherModuleBuilder {...modules.teacher} /></ModuleVisualLoader.Provider></div>;
+}
+
+function StudentModulesRoute() {
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const unitId = new URLSearchParams(search).get('unit') || undefined;
+  return <div className="authenticated-page">
+    {!unitId && <Link className="app-history-link app-action mb-4 inline-flex" to="/language-practice">Back to language practice</Link>}
+    <ModuleVisualLoader.Provider value={modules.loadVisual}>
+      <StudentModulesView key={unitId ?? 'catalogue'} {...modules} initialUnitId={unitId}
+        onBackToModules={unitId ? () => navigate('/language-practice') : undefined} />
+    </ModuleVisualLoader.Provider>
+  </div>;
+}
 
 function RouteGate({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -56,7 +81,9 @@ export function ReactRoutes() {
         <Route path="/" element={<Navigate to="/language-practice" replace />} />
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/admin" element={<RouteGate><AdminAccountsView /></RouteGate>} />
-        <Route path="/teacher" element={<RouteGate><TeacherPracticesView /></RouteGate>} />
+        <Route path="/teacher" element={<RouteGate><TeacherPracticesView moduleEntry={<Link to="/teacher/modules" className="app-history-link app-action mb-4 inline-flex">Create a module from DOCX</Link>} /></RouteGate>} />
+        <Route path="/teacher/modules" element={<RouteGate><TeacherModulesRoute /></RouteGate>} />
+        <Route path="/language-practice/modules" element={<RouteGate><StudentModulesRoute /></RouteGate>} />
         <Route path="/teacher/practices/:practiceId/results" element={<RouteGate><TeacherResultsView /></RouteGate>} />
         <Route path="/teacher/practices/:practiceId/results/:sessionId" element={<RouteGate><TeacherResultsView /></RouteGate>} />
         <Route path="/language-practice/practices/:practiceId" element={<RouteGate><CustomPracticeView /></RouteGate>} />

@@ -1,4 +1,5 @@
 const test = require('node:test');
+require.extensions['.css'] = () => {};
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -113,6 +114,8 @@ test('setup accepts only values from the validated service catalog', () => {
 
 test('setup initially shows honest option-loading status and does not auto-create a session', () => {
   const markup = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(LanguagePracticeSetupView)));
+  assert.match(markup, /<section[^>]*aria-labelledby="setup-title"[^>]*>[\s\S]*<h2[^>]*>Practices<\/h2>[\s\S]*<h3[^>]*>Modules<\/h3>/);
+  assert.doesNotMatch(markup, /href="\/language-practice\/modules"[^>]*>Modules<\/a>/);
   assert.match(markup, /Loading available practice options/);
   assert.match(markup, /role="status"/);
   assert.doesNotMatch(markup, /Start practice|Starting practice/);
